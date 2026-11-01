@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>せんきょのちから ― 住民の悩みから逆引きする政策RPG</title>
+  <!-- RPG風のドット絵日本語フォントと読みやすい丸ゴシックフォント -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== 上部RPGステータスヘッダー ==================== -->
+    <header class="rpg-header">
+      <div class="brand-area">
+        <div class="brand-badge">逆引き政策RPG</div>
+        <h1 class="brand-title">⚔️ せんきょの<span class="gold-text">ちから</span></h1>
+        <p class="brand-subtitle">〜「自分の困りごと」を誰が・どう解決してくれるかがわかる街〜</p>
+      </div>
+
+      <div class="hud-status-panel">
+        <div class="hope-level-box">
+          <div class="hope-top-row">
+            <span class="hope-level-badge" id="town-level-label">街の希望 Lv.1</span>
+            <span class="hope-count-text" id="solved-count-label">解決した悩み 0 / 6</span>
+          </div>
+          <div class="hp-bar-track" aria-label="街の悩み解決ゲージ">
+            <div class="hp-bar-fill" id="hope-bar-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" class="rpg-btn btn-accent" id="open-diagnosis-btn">
+            🧭 自分の悩みから診断
+          </button>
+          <button type="button" class="rpg-btn btn-ghost" id="toggle-sound-btn" aria-pressed="true">
+            🔊 効果音: ON
+          </button>
+          <button type="button" class="rpg-btn btn-ghost" id="reset-progress-btn" title="解決状態を初期状態に戻します">
+            🔄 リセット
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== ナビゲーターメッセージ枠 ==================== -->
+    <section class="rpg-dialogue-bar" aria-live="polite">
+      <div class="dialogue-avatar" id="guide-hero-icon" aria-hidden="true"></div>
+      <div class="dialogue-content">
+        <span class="dialogue-speaker">街の案内人（冒険者）</span>
+        <p class="dialogue-text" id="guide-message">
+          「政策まとめサイトを見ても、自分にどうプラスか分かりにくいよね。まずはマップ上の<strong>『悩みの吹き出し（モンスター）』</strong>をクリックしてみて！誰がどう解決してくれるか一発でわかるよ！」
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== メインモード切替タブ ==================== -->
+    <nav class="rpg-tabs" role="tablist" aria-label="表示モード切り替え">
+      <button
+        type="button"
+        class="rpg-tab active"
+        role="tab"
+        aria-selected="true"
+        data-tab="map"
+        id="tab-btn-map"
+      >
+        🗺️ 街の悩みマップ<span class="tab-sub">（フィールド探索）</span>
+      </button>
+      <button
+        type="button"
+        class="rpg-tab"
+        role="tab"
+        aria-selected="false"
+        data-tab="quests"
+        id="tab-btn-quests"
+      >
+        📜 クエストボード<span class="tab-sub">（悩みから逆引き検索）</span>
+      </button>
+      <button
+        type="button"
+        class="rpg-tab"
+        role="tab"
+        aria-selected="false"
+        data-tab="party"
+        id="tab-btn-party"
+      >
+        🛡️ 候補者図鑑＆マイパーティ
+        <span class="party-count-pill" id="party-count-badge">0</span>
+      </button>
+    </nav>
+
+    <!-- ==================== メインコンテンツ領域 ==================== -->
+    <main class="main-stage">
+      <!-- ① 2Dフィールドマップ探索モード -->
+      <section class="tab-panel active" id="panel-map" role="tabpanel" aria-labelledby="tab-btn-map">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="toolbar-hint">👆 モンスター（住民の困りごと）をクリックして解決策をチェック！</span>
+          </div>
+          <div class="map-toolbar-right">
+            <label class="policy-preview-toggle">
+              <input type="checkbox" id="show-all-policies-toggle" checked />
+              <span>💬 マップ上に候補者の「政策」吹き出しも表示</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="world-map-frame">
+          <div class="world-map-viewport" id="world-map-viewport">
+            <!-- スライド5枚目の世界観を再現したドット絵風2DワールドSVG背景 -->
+            <svg
+              viewBox="0 0 960 560"
+              preserveAspectRatio="xMidYMid slice"
+              shape-rendering="crispEdges"
+              class="world-bg-svg"
+              aria-hidden="true"
+            >
+              <!-- 空のグラデーションレイヤー -->
+              <rect x="0" y="0" width="960" height="80" fill="#38bdf8" />
+              <rect x="0" y="65" width="960" height="30" fill="#7dd3fc" />
+              <rect x="0" y="90" width="960" height="25" fill="#bae6fd" />
+
+              <!-- ドット雲 -->
+              <g fill="#ffffff" opacity="0.92">
+                <rect x="190" y="26" width="52" height="18" />
+                <rect x="202" y="18" width="30" height="10" />
+                <rect x="615" y="22" width="44" height="16" />
+                <rect x="625" y="14" width="24" height="10" />
+                <rect x="700" y="30" width="56" height="18" />
+                <rect x="714" y="20" width="28" height="12" />
+              </g>
+
+              <!-- 遠景の山並みと草原ベース -->
+              <rect x="0" y="110" width="960" height="450" fill="#52b74a" />
+              <rect x="0" y="110" width="960" height="75" fill="#3d9942" />
+
+              <!-- 遠景の丘 -->
+              <g fill="#2d7a36">
+                <rect x="40" y="92" width="120" height="24" />
+                <rect x="60" y="80" width="80" height="14" />
+                <rect x="280" y="90" width="150" height="26" />
+                <rect x="310" y="78" width="90" height="14" />
+                <rect x="740" y="92" width="160" height="24" />
+                <rect x="770" y="80" width="100" height="14" />
+              </g>
+
+              <!-- 中央奥の市役所・シンボルタワー（スライド5枚目の中央奥の建物） -->
+              <g>
+                <rect x="445" y="72" width="76" height="90" fill="#e2e8f0" />
+                <rect x="455" y="56" width="56" height="18" fill="#cbd5e1" />
+                <rect x="462" y="48" width="42" height="10" fill="#2e7d32" />
+                <!-- 建物の窓格子 -->
+                <rect x="455" y="84" width="10" height="10" fill="#1e293b" />
+                <rect x="470" y="84" width="10" height="10" fill="#1e293b" />
+                <rect x="455" y="100" width="10" height="10" fill="#1e293b" />
+                <rect x="470" y="100" width="10" height="10" fill="#1e293b" />
+                <rect x="492" y="84" width="10" height="10" fill="#1e293b" />
+                <rect x="492" y="100" width="10" height="10" fill="#1e293b" />
+              </g>
+
+              <!-- 街を繋ぐ道（砂利・石畳ロード） -->
+              <g fill="#dfd3a6">
+                <!-- 中央縦メインストリート -->
+                <rect x="458" y="162" width="50" height="398" />
+                <!-- 北西の学園・バス通り -->
+                <rect x="170" y="215" width="310" height="38" />
+                <rect x="195" y="215" width="42" height="205" />
+                <!-- 中央住宅街の横道 -->
+                <rect x="220" y="320" width="380" height="36" />
+                <!-- 東の森への通学路 -->
+                <rect x="508" y="195" width="290" height="34" />
+                <rect x="570" y="195" width="36" height="161" />
+              </g>
+
+              <!-- 南を流れる川と港湾（スライド5枚目下部の川・砂浜・橋） -->
+              <g>
+                <!-- 砂浜の縁取り -->
+                <rect x="160" y="388" width="160" height="150" fill="#f3e39c" />
+                <rect x="300" y="432" width="158" height="128" fill="#f3e39c" />
+                <!-- 水面 -->
+                <rect x="140" y="398" width="160" height="162" fill="#3da5d9" />
+                <rect x="290" y="444" width="670" height="116" fill="#3da5d9" />
+                <rect x="705" y="370" width="255" height="90" fill="#3da5d9" />
+                <!-- 水面のきらめきドット -->
+                <g fill="#7dd3fc">
+                  <rect x="180" y="430" width="16" height="4" />
+                  <rect x="350" y="475" width="22" height="4" />
+                  <rect x="560" y="490" width="20" height="4" />
+                  <rect x="810" y="420" width="24" height="4" />
+                  <rect x="850" y="510" width="20" height="4" />
+                </g>
+                <!-- 中央の石橋 -->
+                <rect x="456" y="438" width="54" height="84" fill="#cbd5e1" />
+                <rect x="452" y="438" width="6" height="84" fill="#94a3b8" />
+                <rect x="508" y="438" width="6" height="84" fill="#94a3b8" />
+                <!-- 川の中州の緑地 -->
+                <rect x="522" y="482" width="190" height="78" fill="#7c5e3c" />
+                <rect x="530" y="486" width="174" height="68" fill="#469d43" />
+              </g>
+
+              <!-- 左下の桟橋と白い船2隻（スライド5枚目左下） -->
+              <g>
+                <rect x="148" y="386" width="136" height="18" fill="#9c6b3b" />
+                <rect x="165" y="404" width="10" height="16" fill="#784f2a" />
+                <rect x="255" y="404" width="10" height="16" fill="#784f2a" />
+                <!-- 小舟1 -->
+                <rect x="158" y="434" width="38" height="12" fill="#b47b48" />
+                <rect x="168" y="414" width="22" height="18" fill="#f8fafc" />
+                <!-- 小舟2 -->
+                <rect x="228" y="434" width="38" height="12" fill="#b47b48" />
+                <rect x="238" y="414" width="22" height="18" fill="#f8fafc" />
+              </g>
+
+              <!-- 中央広場横の白い石造りの建物（学校・公共施設候補地） -->
+              <g>
+                <rect x="382" y="210" width="58" height="54" fill="#e2e8f0" />
+                <rect x="382" y="204" width="58" height="10" fill="#94a3b8" />
+                <rect x="405" y="232" width="12" height="14" fill="#1e293b" />
+              </g>
+
+              <!-- 白壁の住宅群（スライド5枚目中央の窓付きハウス） -->
+              <g>
+                <!-- 家1 -->
+                <polygon points="365,295 390,275 415,295" fill="#9c6b3b" />
+                <rect x="370" y="295" width="40" height="28" fill="#f1f5f9" />
+                <rect x="376" y="302" width="10" height="10" fill="#64748b" />
+                <rect x="394" y="302" width="10" height="10" fill="#64748b" />
+                <!-- 家2 -->
+                <polygon points="415,295 440,275 465,295" fill="#9c6b3b" />
+                <rect x="420" y="295" width="40" height="28" fill="#f1f5f9" />
+                <rect x="426" y="302" width="10" height="10" fill="#64748b" />
+                <rect x="444" y="302" width="10" height="10" fill="#64748b" />
+                <!-- 茶色い小屋群 -->
+                <polygon points="305,375 330,354 355,375" fill="#85582e" />
+                <rect x="310" y="375" width="40" height="26" fill="#a67442" />
+                <rect x="325" y="385" width="10" height="16" fill="#4a3219" />
+
+                <polygon points="358,375 383,354 408,375" fill="#85582e" />
+                <rect x="363" y="375" width="40" height="26" fill="#a67442" />
+                <rect x="378" y="385" width="10" height="16" fill="#4a3219" />
+
+                <polygon points="411,375 436,354 461,375" fill="#85582e" />
+                <rect x="416" y="375" width="40" height="26" fill="#a67442" />
+                <rect x="431" y="385" width="10" height="16" fill="#4a3219" />
+              </g>
+
+              <!-- 右下の牧場アルパカ＆風車水車（スライド5枚目右下） -->
+              <g>
+                <!-- アルパカ2頭 -->
+                <rect x="572" y="395" width="22" height="14" fill="#c28552" />
+                <rect x="588" y="378" width="8" height="20" fill="#c28552" />
+                <rect x="590" y="376" width="10" height="7" fill="#c28552" />
+                <rect x="574" y="409" width="4" height="10" fill="#9c6639" />
+                <rect x="588" y="409" width="4" height="10" fill="#9c6639" />
+
+                <rect x="616" y="402" width="18" height="11" fill="#c28552" />
+                <rect x="628" y="388" width="7" height="16" fill="#c28552" />
+                <rect x="630" y="386" width="9" height="6" fill="#c28552" />
+                <rect x="618" y="413" width="3" height="8" fill="#9c6639" />
+                <rect x="629" y="413" width="3" height="8" fill="#9c6639" />
+
+                <!-- 風車小屋1 -->
+                <rect x="665" y="382" width="28" height="36" fill="#8d6239" />
+                <polygon points="652,374 679,398 658,404" fill="#e2e8f0" />
+                <polygon points="706,374 679,398 700,404" fill="#e2e8f0" />
+                <polygon points="658,422 679,398 652,416" fill="#cbd5e1" />
+                <polygon points="700,422 679,398 706,416" fill="#cbd5e1" />
+
+                <!-- 風車小屋2（橋の左下） -->
+                <rect x="415" y="492" width="28" height="38" fill="#8d6239" />
+                <polygon points="402,484 429,508 408,514" fill="#e2e8f0" />
+                <polygon points="456,484 429,508 450,514" fill="#e2e8f0" />
+                <polygon points="408,532 429,508 402,526" fill="#cbd5e1" />
+                <polygon points="450,532 429,508 456,526" fill="#cbd5e1" />
+              </g>
+
+              <!-- 丸いドット樹木群（マップ全体にリズムよく配置） -->
+              <g>
+                <!-- 左上の森 -->
+                <g transform="translate(80, 145)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(125, 150)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(85, 255)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(135, 280)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <!-- 中央北の並木 -->
+                <g transform="translate(300, 148)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
+                </g>
+                <g transform="translate(350, 148)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
+                </g>
+                <!-- 右側エリアの森 -->
+                <g transform="translate(620, 140)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(670, 142)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(835, 148)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
+                </g>
+                <g transform="translate(625, 258)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
+                </g>
+                <g transform="translate(855, 265)">
+                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
+                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
+                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
+                </g>
+              </g>
+            </svg>
+
+            <!-- プレイヤー冒険者キャラ（クリックした悩みへ移動する） -->
+            <div class="map-hero" id="map-hero" style="left: 34%; top: 53%;" aria-hidden="true">
+              <div class="hero-sprite" id="map-hero-sprite"></div>
+              <span class="hero-tag">あなた</span>
+            </div>
+
+            <!-- モンスター（住民の悩み）＆解決後オブジェクト描画レイヤー -->
+            <div class="map-entities-layer" id="map-entities-layer"></div>
+          </div>
+        </div>
+
+        <!-- マップ下部の冒険ログバー -->
+        <div class="map-adventure-log">
+          <span class="log-cursor">▶</span>
+          <span id="adventure-log-text">街には6つの「住民の悩みモンスター」が出現中！気になる吹き出しをクリックして解決できる政治家を探そう。</span>
+        </div>
+      </section>
+
+      <!-- ② クエストボード（悩み逆引きリスト）モード -->
+      <section class="tab-panel" id="panel-quests" role="tabpanel" aria-labelledby="tab-btn-quests" hidden>
+        <div class="quest-board-header">
+          <div class="quest-header-copy">
+            <h2>📜 街の困りごとクエストボード（悩み逆引き検索）</h2>
+            <p>政策の専門用語ではなく、<strong>「いま困っていること」</strong>から誰がどう解決してくれるかを逆引きできます。</p>
+          </div>
+          <div class="quest-search-box">
+            <input
+              type="search"
+              id="quest-search-input"
+              class="rpg-input"
+              placeholder="🔍 悩みキーワード検索（例：バス、図書館、夜道、奨学金、保育園、病院…）"
+              aria-label="悩みキーワード検索"
+            />
+          </div>
+        </div>
+
+        <div class="quest-filter-row">
+          <div class="category-chips" id="category-chips" role="group" aria-label="悩みカテゴリ絞り込み"></div>
+          <div class="status-filter-group">
+            <select id="quest-status-filter" class="rpg-select" aria-label="解決状態で絞り込み">
+              <option value="all">すべての悩み（6件）</option>
+              <option value="unsolved">👾 未解決の悩みのみ</option>
+              <option value="solved">✨ 解決済みの悩みのみ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="quest-cards-grid" id="quest-cards-grid"></div>
+      </section>
+
+      <!-- ③ 候補者図鑑＆マイパーティモード -->
+      <section class="tab-panel" id="panel-party" role="tabpanel" aria-labelledby="tab-btn-party" hidden>
+        <div class="party-summary-banner">
+          <div class="party-summary-text">
+            <h2>🛡️ 頼れる候補者図鑑 ＆ あなたの応援マイパーティ</h2>
+            <p>
+              自分の悩みを解決してくれそうな候補者を<strong>「⭐ マイパーティ（比較リスト）」</strong>に登録したり、誰が一番自分の困りごとを解決できるか見比べることができます。
+            </p>
+          </div>
+          <button type="button" class="rpg-btn btn-accent" id="open-diagnosis-from-party-btn">
+            🧭 悩みから相性No.1の候補者を診断する
+          </button>
+        </div>
+
+        <!-- マイパーティ（ブックマーク中）表示枠 -->
+        <div class="my-party-box" id="my-party-box"></div>
+
+        <!-- 全候補者カード一覧 -->
+        <div class="politicians-grid" id="politicians-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== モーダル①：課題解決（エンカウント）画面 ==================== -->
+  <div class="rpg-modal-backdrop" id="encounter-modal" hidden>
+    <div class="rpg-modal-window encounter-window" role="dialog" aria-modal="true" aria-labelledby="encounter-issue-title">
+      <div class="modal-top-bar">
+        <div class="modal-badges">
+          <span class="badge-category" id="modal-issue-category">移動・交通</span>
+          <span class="badge-area" id="modal-issue-area">学園エリア</span>
+          <span class="badge-urgency" id="modal-issue-urgency">困り度 ★★★★☆</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="close-encounter-btn" aria-label="閉じる">✕ とじる</button>
+      </div>
+
+      <!-- バトル（悩み vs 候補者）ステージ -->
+      <div class="battle-stage" id="battle-stage">
+        <!-- 左側：住民の悩みモンスター -->
+        <div class="battle-side monster-side" id="battle-monster-box">
+          <div class="monster-header-row">
+            <span class="monster-lv-tag" id="modal-monster-name">バス待ちスライム Lv.12</span>
+            <span class="monster-status-pill" id="modal-monster-status">出現中</span>
+          </div>
+          <div class="monster-hp-bar">
+            <div class="monster-hp-fill" id="modal-monster-hp"></div>
+          </div>
+          <div class="battle-sprite-wrap">
+            <div class="monster-battle-sprite" id="modal-monster-sprite"></div>
+            <div class="skill-effect-burst" id="skill-effect-burst" hidden>✨ 解決!! ✨</div>
+          </div>
+          <h3 class="encounter-issue-title" id="encounter-issue-title">学校に行くバスが少ない</h3>
+          <blockquote class="resident-voice-box" id="modal-resident-voice"></blockquote>
+        </div>
+
+        <!-- 中央VSマーク -->
+        <div class="battle-vs-divider" aria-hidden="true">
+          <span class="vs-icon">⚔️</span>
+          <span class="vs-label">逆引き解決</span>
+        </div>
+
+        <!-- 右側：解決してくれる候補者の選択＆プロフィール -->
+        <div class="battle-side hero-side">
+          <div class="solver-selector-label">
+            👇 この悩みを解決できる政治家（クリックで比較）
+          </div>
+          <div class="solver-tabs" id="modal-solver-tabs" role="tablist"></div>
+
+          <div class="selected-politician-card" id="modal-politician-card">
+            <div class="pol-card-left">
+              <div class="pol-avatar-frame" id="modal-pol-avatar"></div>
+            </div>
+            <div class="pol-card-right">
+              <div class="pol-class-tag" id="modal-pol-class"></div>
+              <div class="pol-name-row">
+                <h4 class="pol-name" id="modal-pol-name">田中 候補</h4>
+                <button type="button" class="rpg-btn btn-small" id="modal-party-toggle-btn">
+                  ⭐ パーティに加える
+                </button>
+              </div>
+              <p class="pol-catch" id="modal-pol-catch"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 政策スキル＆当選後メリット詳細ウィンドウ -->
+      <div class="solution-detail-panel">
+        <div class="skill-banner">
+          <span class="skill-tag">発動スキル（政策）</span>
+          <h4 class="skill-title" id="modal-skill-title">コミュニティバス通学便・倍増計画</h4>
+        </div>
+
+        <div class="solution-columns">
+          <div class="solution-box how-box">
+            <h5>🛠️ どのように解決するのか？（具体策と財源・時期）</h5>
+            <p class="how-text" id="modal-how-to-solve"></p>
+            <div class="realize-note" id="modal-how-realized"></div>
+          </div>
+
+          <div class="solution-box benefit-box">
+            <h5>🎁 この人が当選したら、あなたにどんなメリットがある？</h5>
+            <div class="before-after-stack">
+              <div class="ba-item ba-before">
+                <span class="ba-badge">😰 いまの悩み (Before)</span>
+                <p id="modal-before-pain"></p>
+              </div>
+              <div class="ba-arrow" aria-hidden="true">▼ 当選して政策が実現すると… ▼</div>
+              <div class="ba-item ba-after">
+                <span class="ba-badge">✨ あなたのメリット (After)</span>
+                <p id="modal-user-benefit"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- アクションコマンドフッター -->
+      <div class="modal-action-footer">
+        <button type="button" class="rpg-btn btn-CommandPrimary" id="execute-policy-btn">
+          ⚡ この候補者の政策スキルで悩みを解決する！（街の変化を見る）
+        </button>
+        <button type="button" class="rpg-btn btn-ghost" id="close-encounter-footer-btn">
+          もどる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル②：30秒！自分の悩み逆引き診断 ==================== -->
+  <div class="rpg-modal-backdrop" id="diagnosis-modal" hidden>
+    <div class="rpg-modal-window diagnosis-window" role="dialog" aria-modal="true" aria-labelledby="diagnosis-title">
+      <div class="modal-top-bar">
+        <h3 id="diagnosis-title" class="diagnosis-heading">🧭 あなたの悩みから政治家を逆引き診断</h3>
+        <button type="button" class="modal-close-btn" id="close-diagnosis-btn" aria-label="閉じる">✕ とじる</button>
+      </div>
+
+      <div class="diagnosis-body">
+        <p class="diagnosis-lead">
+          日常の中で<strong>「これ困っているな」「解決してほしいな」</strong>と思うクエストをいくつでも選んでください。あなたの生活に一番メリットをもたらす候補者をマッチングします！
+        </p>
+
+        <div class="diagnosis-checklist" id="diagnosis-checklist"></div>
+
+        <div class="diagnosis-actions">
+          <button type="button" class="rpg-btn btn-CommandPrimary" id="run-diagnosis-btn">
+            🔮 選んだ悩みを解決してくれる候補者を見る！
+          </button>
+        </div>
+
+        <!-- 診断結果表示エリア -->
+        <div class="diagnosis-results" id="diagnosis-results" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知（レベルアップ・パーティ追加演出） -->
+  <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
