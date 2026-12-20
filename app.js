@@ -20,8 +20,267 @@
     showAllPoliciesOnMap: true,
     soundEnabled: true,
     currentEncounter: null, // { issueId, politicianId }
-    diagnosisSelected: new Set(["issue_bus", "issue_library"])
+    diagnosisSelected: new Set(["issue_bus", "issue_library"]),
+    selectedArea: "" // オープンデータの地区ID
   };
+
+  // ==================== オープンデータ（地区ごとの困り度） ====================
+  const HAS_OPEN_DATA = typeof OPEN_DATA !== "undefined" && OPEN_DATA && Array.isArray(OPEN_DATA.areas);
+
+  function getSelectedArea() {
+    if (!HAS_OPEN_DATA || !state.selectedArea) return null;
+    return OPEN_DATA.areas.find((a) => a.id === state.selectedArea) || null;
+  }
+
+  function getAreaMetric(issueId) {
+    const area = getSelectedArea();
+    if (!area || !area.metrics) return null;
+    const m = area.metrics[issueId];
+    return m && m.stars ? m : null;
+  }
+
+  function effectiveStars(issue) {
+    const m = getAreaMetric(issue.id);
+    return m ? m.stars : issue.urgencyStars;
+  }
+
+  function effectiveLevel(issue) {
+    const m = getAreaMetric(issue.id);
+    // 市内でいちばん恵まれた地区=Lv.3、いちばん困っている地区=Lv.30
+    return m ? Math.round(3 + m.rank * 27) : issue.monsterLevel;
+  }
+
+  function formatMetricValue(value, unit) {
+    if (value === null || value === undefined) return "データなし";
+    if (unit === "m") return value >= 1000 ? `${(value / 1000).toFixed(1)}km` : `${Math.round(value)}m`;
+    const num = Number(value);
+    return `${Number.isInteger(num) ? num : num.toFixed(1)}${unit}`;
+  }
+
+  function buildEvidenceHtml(issue) {
+    if (!HAS_OPEN_DATA) return "";
+    const def = OPEN_DATA.indicators && OPEN_DATA.indicators[issue.id];
+    const area = getSelectedArea();
+    const m = getAreaMetric(issue.id);
+    const stats = (OPEN_DATA.cityStats || []).filter((st) => st.issueId === issue.id);
+    const lines = [];
+    if (def && area && m) {
+      const avg = OPEN_DATA.cityAverage ? OPEN_DATA.cityAverage[issue.id] : null;
+      const worsePct = Math.round(m.rank * 100);
+      lines.push(
+        `<div class="evidence-main">${escapeHtml(area.name)}の${escapeHtml(def.label)}：<strong>${escapeHtml(
+          formatMetricValue(m.value, def.unit)
+        )}</strong>${
+          avg !== null && avg !== undefined
+            ? `<span class="evidence-avg">（${escapeHtml(OPEN_DATA.city)}平均 ${escapeHtml(formatMetricValue(avg, def.unit))}）</span>`
+            : ""
+        }</div>`,
+        m.rank >= 0.5
+          ? `<div class="evidence-rank">${escapeHtml(OPEN_DATA.city)}の中で、困っている地区の上位 ${Math.max(1, 100 - worsePct)}%</div>`
+          : `<div class="evidence-rank good">${escapeHtml(OPEN_DATA.city)}の中では、比較的めぐまれた地区です</div>`
+      );
+    } else if (def) {
+      lines.push(`<div class="evidence-main">上の「あなたの地区」を選ぶと、${escapeHtml(def.label)}をデータで確認できます。</div>`);
+    }
+    stats.forEach((st) => {
+      lines.push(`<div class="evidence-main">${escapeHtml(st.label)}：<strong>${escapeHtml(st.value)}</strong></div>`);
+    });
+    if (!lines.length) return "";
+    const sources = [def && def.source, ...stats.map((st) => st.source)].filter(Boolean);
+    return `
+      <div class="evidence-title">📊 データで見る、この悩み</div>
+      ${lines.join("")}
+      ${sources.length ? `<div class="evidence-source">出典：${sources.map(escapeHtml).join(" / ")}</div>` : ""}
+    `;
+  }
+
+  function setSelectedArea(areaId) {
+    state.selectedArea = areaId;
+    const area = getSelectedArea();
+    document.getElementById("area-clear-btn").hidden = !area;
+    if (area) {
+      // データ上で困り度が高い悩みを、診断の初期チェックにする
+      const strong = GAME_DATA.issues.filter((i) => (getAreaMetric(i.id) || {}).stars >= 4).map((i) => i.id);
+      if (strong.length) state.diagnosisSelected = new Set(strong);
+      const top = GAME_DATA.issues
+        .filter((i) => getAreaMetric(i.id))
+        .sort((x, y) => getAreaMetric(y.id).rank - getAreaMetric(x.id).rank)[0];
+      document.getElementById("guide-message").textContent = top
+        ? `「${area.name}のデータを読み込んだよ！いちばん強いモンスターは『${top.monsterName}』（${top.title}）。誰が倒せるか見てみよう！」`
+        : `「${area.name}のデータを読み込んだよ！」`;
+    }
+    saveState();
+    renderAll();
+  }
+
+  function initAreaSelector() {
+    if (!HAS_OPEN_DATA) return;
+    document.getElementById("area-bar").hidden = false;
+    document.getElementById("tab-btn-data").hidden = false;
+    const input = document.getElementById("area-select");
+    const list = document.getElementById("area-options");
+    const frag = document.createDocumentFragment();
+    OPEN_DATA.areas.forEach((a) => {
+      const opt = document.createElement("option");
+      opt.value = a.name;
+      frag.appendChild(opt);
+    });
+    list.appendChild(frag);
+
+    if (!OPEN_DATA.areas.some((a) => a.id === state.selectedArea)) state.selectedArea = "";
+    const current = getSelectedArea();
+    input.value = current ? current.name : "";
+    document.getElementById("area-clear-btn").hidden = !current;
+    document.getElementById("area-bar-note").textContent = `データ：${OPEN_DATA.city}のオープンデータ（${OPEN_DATA.generatedAt}集計）`;
+
+    const tryApply = () => {
+      const name = input.value.trim();
+      const area = OPEN_DATA.areas.find((a) => a.name === name);
+      if (area && area.id !== state.selectedArea) {
+        SoundFX.select();
+        setSelectedArea(area.id);
+      }
+    };
+    input.addEventListener("input", tryApply);
+    input.addEventListener("change", tryApply);
+    document.getElementById("area-clear-btn").addEventListener("click", () => {
+      input.value = "";
+      setSelectedArea("");
+      document.getElementById("guide-message").textContent =
+        "「地区の選択を解除したよ。町名を入れると、その地区のデータでモンスターの強さが変わるよ！」";
+    });
+  }
+
+  // ==================== ④ データで見る街 ====================
+  const STAR_COLORS = ["#94a3b8", "#22c55e", "#a3e635", "#facc15", "#fb923c", "#ef4444"];
+  let dataIssueId = null;
+
+  function dataIssues() {
+    if (!HAS_OPEN_DATA) return [];
+    return GAME_DATA.issues.filter((i) => OPEN_DATA.indicators && OPEN_DATA.indicators[i.id]);
+  }
+
+  function renderDataPanel() {
+    if (!HAS_OPEN_DATA) return;
+    const issues = dataIssues();
+    if (!issues.length) return;
+    if (!dataIssueId || !issues.some((i) => i.id === dataIssueId)) dataIssueId = issues[0].id;
+    const issue = getIssueById(dataIssueId);
+    const def = OPEN_DATA.indicators[dataIssueId];
+
+    document.getElementById("data-title").textContent = `📊 データで見る${OPEN_DATA.city}の悩み`;
+    const chips = document.getElementById("data-issue-chips");
+    chips.innerHTML = "";
+    issues.forEach((i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `chip-btn ${i.id === dataIssueId ? "active" : ""}`;
+      btn.textContent = `${i.monsterName}（${i.title}）`;
+      btn.addEventListener("click", () => {
+        SoundFX.select();
+        dataIssueId = i.id;
+        renderDataPanel();
+      });
+      chips.appendChild(btn);
+    });
+
+    // 地区の中心点を、困り度の色で描く
+    const canvas = document.getElementById("data-map-canvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    const lats = OPEN_DATA.areas.map((a) => a.center[0]);
+    const lons = OPEN_DATA.areas.map((a) => a.center[1]);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLon = Math.min(...lons);
+    const maxLon = Math.max(...lons);
+    const kx = Math.cos(((minLat + maxLat) / 2) * (Math.PI / 180));
+    const spanX = (maxLon - minLon) * kx;
+    const spanY = maxLat - minLat;
+    const scale = (Math.min(W, H) - 40) / Math.max(spanX, spanY);
+    const ox = (W - spanX * scale) / 2;
+    const oy = (H - spanY * scale) / 2;
+    const toXY = (c) => [ox + (c[1] - minLon) * kx * scale, H - oy - (c[0] - minLat) * scale];
+
+    ctx.fillStyle = "#0b1a33";
+    ctx.fillRect(0, 0, W, H);
+    OPEN_DATA.areas.forEach((a) => {
+      const m = a.metrics[dataIssueId];
+      const stars = m && m.stars ? m.stars : 0;
+      const [x, y] = toXY(a.center);
+      const r = 2 + Math.min(5, Math.sqrt(a.population || 50) / 12);
+      ctx.fillStyle = STAR_COLORS[stars];
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    const me = getSelectedArea();
+    if (me) {
+      const [x, y] = toXY(me.center);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(me.name, x + 16, y + 5);
+    }
+
+    // まとめ
+    const withData = OPEN_DATA.areas.filter((a) => a.metrics[dataIssueId] && a.metrics[dataIssueId].stars);
+    const totalPop = withData.reduce((sum, a) => sum + (a.population || 0), 0);
+    const strongPop = withData
+      .filter((a) => a.metrics[dataIssueId].stars >= 4)
+      .reduce((sum, a) => sum + (a.population || 0), 0);
+    const avg = OPEN_DATA.cityAverage ? OPEN_DATA.cityAverage[dataIssueId] : null;
+    document.getElementById("data-summary").innerHTML = `
+      <div class="data-sum-title">${escapeHtml(issue.monsterName)}：${escapeHtml(def.label)}</div>
+      <div>${escapeHtml(OPEN_DATA.city)}の町丁目平均：<strong>${escapeHtml(formatMetricValue(avg, def.unit))}</strong></div>
+      ${
+        totalPop
+          ? `<div>困り度★4以上の地区に住む人：<strong>約${Math.round(strongPop / 100) * 100}人</strong>（人口の${Math.round(
+              (strongPop / totalPop) * 100
+            )}%）</div>`
+          : ""
+      }
+      ${
+        me && me.metrics[dataIssueId]
+          ? `<div>あなたの地区（${escapeHtml(me.name)}）：<strong>${escapeHtml(
+              formatMetricValue(me.metrics[dataIssueId].value, def.unit)
+            )}</strong> 困り度 ${formatStars(me.metrics[dataIssueId].stars)}</div>`
+          : ""
+      }
+    `;
+
+    const ranking = withData
+      .filter((a) => (a.population || 0) >= 100)
+      .sort((x, y) => {
+        const vx = x.metrics[dataIssueId].value;
+        const vy = y.metrics[dataIssueId].value;
+        const diff = def.higher_is_worse ? vy - vx : vx - vy;
+        return diff || (y.population || 0) - (x.population || 0);
+      })
+      .slice(0, 10);
+    const rankEl = document.getElementById("data-ranking");
+    rankEl.innerHTML = "";
+    ranking.forEach((a) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<button type="button" class="data-rank-btn">${escapeHtml(a.name)}</button>
+        <span>${escapeHtml(formatMetricValue(a.metrics[dataIssueId].value, def.unit))}・人口${a.population}人</span>`;
+      li.querySelector("button").addEventListener("click", () => {
+        document.getElementById("area-select").value = a.name;
+        setSelectedArea(a.id);
+      });
+      rankEl.appendChild(li);
+    });
+
+    document.getElementById("data-sources").innerHTML =
+      "出典：" + (OPEN_DATA.sources || []).map((x) => escapeHtml(x.name)).join(" / ");
+  }
 
   // ==================== 8bit風Web Audio効果音シンセサイザー ====================
   const SoundFX = {
@@ -121,7 +380,8 @@
       const payload = {
         solvedIssues: state.solvedIssues,
         myParty: state.myParty,
-        soundEnabled: state.soundEnabled
+        soundEnabled: state.soundEnabled,
+        selectedArea: state.selectedArea
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (_) {
@@ -140,6 +400,9 @@
         }
         if (Array.isArray(parsed.myParty)) {
           state.myParty = parsed.myParty;
+        }
+        if (typeof parsed.selectedArea === "string") {
+          state.selectedArea = parsed.selectedArea;
         }
         if (typeof parsed.soundEnabled === "boolean") {
           state.soundEnabled = parsed.soundEnabled;
@@ -226,10 +489,16 @@
         const sideClass = issue.mapPosition.bubbleSide === "top-left" ? "side-left" : "side-right";
         const extraCount = issue.solutions.length > 1 ? `<span class="policy-mini-solver-count">+他${issue.solutions.length - 1}名の解決案</span>` : "";
 
+        const metric = getAreaMetric(issue.id);
+        if (metric) {
+          spot.classList.add(metric.stars <= 2 ? "is-weak" : metric.stars >= 4 ? "is-strong" : "is-mid");
+        }
+        const lvTag = metric ? `<span class="spot-level-tag">Lv.${effectiveLevel(issue)}</span>` : "";
         spot.innerHTML = `
           <button type="button" class="spot-trigger-btn" aria-label="悩み：${escapeHtml(issue.title)} を解決できる候補者を見る">
             <div class="trouble-speech-bubble">${escapeHtml(issue.shortBubble)}</div>
             <div class="spot-monster-sprite">${PIXEL_SVGS[issue.monsterKey] || ""}</div>
+            ${lvTag}
             <span class="spot-click-badge">⚔️ 誰が解決？</span>
           </button>
           <div class="policy-mini-bubble ${sideClass}" role="button" tabindex="0" aria-label="${escapeHtml(primaryPol.name)}の政策：${escapeHtml(primarySol.skillName)}">
@@ -359,6 +628,10 @@
     }
 
     grid.innerHTML = "";
+    if (getSelectedArea()) {
+      // 地区を選んでいるときは、データ上で困っている順に並べる
+      filtered.sort((a, b) => effectiveStars(b) - effectiveStars(a));
+    }
     filtered.forEach((issue) => {
       const solvedPolId = state.solvedIssues[issue.id];
       const isSolved = Boolean(solvedPolId);
@@ -380,7 +653,7 @@
 
       const statusBadge = isSolved
         ? `<span class="quest-urgency" style="color:#4ade80;">✨ 解決済み！</span>`
-        : `<span class="quest-urgency">困り度 ${formatStars(issue.urgencyStars)}</span>`;
+        : `<span class="quest-urgency">困り度 ${formatStars(effectiveStars(issue))}${getAreaMetric(issue.id) ? " 📊" : ""}</span>`;
 
       card.innerHTML = `
         <div>
@@ -393,7 +666,7 @@
               ${PIXEL_SVGS[isSolved ? issue.afterSpriteKey : issue.monsterKey] || ""}
             </div>
             <div>
-              <div class="quest-monster-sub">課題モンスター：${escapeHtml(issue.monsterName)} Lv.${issue.monsterLevel}</div>
+              <div class="quest-monster-sub">課題モンスター：${escapeHtml(issue.monsterName)} Lv.${effectiveLevel(issue)}</div>
               <h3 class="quest-title">${escapeHtml(issue.title)}</h3>
             </div>
           </div>
@@ -613,10 +886,10 @@
     // 上部バッジ
     document.getElementById("modal-issue-category").textContent = issue.category;
     document.getElementById("modal-issue-area").textContent = issue.mapPosition.areaName;
-    document.getElementById("modal-issue-urgency").textContent = `困り度 ${formatStars(issue.urgencyStars)}`;
+    document.getElementById("modal-issue-urgency").textContent = `困り度 ${formatStars(effectiveStars(issue))}${getAreaMetric(issue.id) ? "（データ）" : ""}`;
 
     // モンスター側
-    document.getElementById("modal-monster-name").textContent = `${issue.monsterName} Lv.${issue.monsterLevel}`;
+    document.getElementById("modal-monster-name").textContent = `${issue.monsterName} Lv.${effectiveLevel(issue)}`;
     const statusPill = document.getElementById("modal-monster-status");
     const hpFill = document.getElementById("modal-monster-hp");
     const spriteEl = document.getElementById("modal-monster-sprite");
@@ -631,13 +904,19 @@
     } else {
       statusPill.textContent = "住民を困らせ中";
       statusPill.classList.remove("solved");
-      hpFill.style.width = "100%";
+      hpFill.style.width = getAreaMetric(issue.id) ? `${effectiveStars(issue) * 20}%` : "100%";
       spriteEl.innerHTML = PIXEL_SVGS[issue.monsterKey] || "";
       spriteEl.classList.remove("defeated");
     }
 
     document.getElementById("encounter-issue-title").textContent = `「${issue.title}」`;
     document.getElementById("modal-resident-voice").textContent = issue.residentVoice;
+    const evidenceEl = document.getElementById("modal-evidence");
+    const evidenceHtml = buildEvidenceHtml(issue);
+    evidenceEl.innerHTML = evidenceHtml;
+    evidenceEl.hidden = !evidenceHtml;
+    const area = getSelectedArea();
+    document.getElementById("modal-issue-area").textContent = area ? `📍 ${area.name}` : issue.mapPosition.areaName;
 
     // 候補者切替タブ
     const tabsContainer = document.getElementById("modal-solver-tabs");
@@ -892,6 +1171,8 @@
     document.getElementById("panel-map").hidden = tabName !== "map";
     document.getElementById("panel-quests").hidden = tabName !== "quests";
     document.getElementById("panel-party").hidden = tabName !== "party";
+    document.getElementById("panel-data").hidden = tabName !== "data";
+    if (tabName === "data") renderDataPanel();
   }
 
   // ==================== 初期化・イベントバインド ====================
@@ -974,12 +1255,22 @@
       }
     });
 
+    initAreaSelector();
+
     // 初回描画
     renderHUD();
     renderMap();
     renderCategoryChips();
     renderQuestCards();
     renderPartyAndDex();
+  }
+
+  function renderAll() {
+    renderHUD();
+    renderMap();
+    renderQuestCards();
+    renderPartyAndDex();
+    if (state.activeTab === "data") renderDataPanel();
   }
 
   if (document.readyState === "loading") {

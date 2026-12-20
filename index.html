@@ -56,6 +56,16 @@
       </div>
     </section>
 
+    <!-- ==================== オープンデータ：あなたの地区 ==================== -->
+    <section class="area-bar" id="area-bar" hidden>
+      <label class="area-bar-label" for="area-select">📍 あなたの地区</label>
+      <input id="area-select" class="rpg-select area-select" list="area-options" autocomplete="off"
+        placeholder="町名を入力（例：桜町一丁目）→ 悩みモンスターの強さがデータで変わる" aria-label="住んでいる地区（町丁目）を入力" />
+      <datalist id="area-options"></datalist>
+      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-clear-btn" hidden>✕ 解除</button>
+      <span class="area-bar-note" id="area-bar-note"></span>
+    </section>
+
     <!-- ==================== メインモード切替タブ ==================== -->
     <nav class="rpg-tabs" role="tablist" aria-label="表示モード切り替え">
       <button
@@ -88,6 +98,17 @@
       >
         🛡️ 候補者図鑑＆マイパーティ
         <span class="party-count-pill" id="party-count-badge">0</span>
+      </button>
+      <button
+        type="button"
+        class="rpg-tab"
+        role="tab"
+        aria-selected="false"
+        data-tab="data"
+        id="tab-btn-data"
+        hidden
+      >
+        📊 データで見る街<span class="tab-sub">（オープンデータ）</span>
       </button>
     </nav>
 
@@ -389,6 +410,35 @@
         <div class="quest-cards-grid" id="quest-cards-grid"></div>
       </section>
 
+      <!-- ④ データで見る街（オープンデータ） -->
+      <section class="tab-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
+        <div class="data-head">
+          <h2 id="data-title">📊 データで見る街の悩み</h2>
+          <p class="data-lead">町丁目ごとにオープンデータで「困り度」を計算しました。赤いほど、その悩みモンスターが強い地区です。</p>
+          <div class="category-chips" id="data-issue-chips" role="group" aria-label="表示する悩み"></div>
+        </div>
+        <div class="data-body">
+          <div class="data-map-wrap">
+            <canvas id="data-map-canvas" width="720" height="720" aria-label="地区ごとの困り度マップ"></canvas>
+            <div class="data-legend">
+              <span>困り度</span>
+              <i style="background:#22c55e"></i>★1
+              <i style="background:#a3e635"></i>★2
+              <i style="background:#facc15"></i>★3
+              <i style="background:#fb923c"></i>★4
+              <i style="background:#ef4444"></i>★5
+              <span class="data-legend-me">◎ あなたの地区</span>
+            </div>
+          </div>
+          <div class="data-side">
+            <div class="data-summary" id="data-summary"></div>
+            <h3 class="data-sub">モンスターがいちばん強い地区 TOP10（人口100人以上）</h3>
+            <ol class="data-ranking" id="data-ranking"></ol>
+            <div class="data-sources" id="data-sources"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- ③ 候補者図鑑＆マイパーティモード -->
       <section class="tab-panel" id="panel-party" role="tabpanel" aria-labelledby="tab-btn-party" hidden>
         <div class="party-summary-banner">
@@ -441,6 +491,7 @@
           </div>
           <h3 class="encounter-issue-title" id="encounter-issue-title">学校に行くバスが少ない</h3>
           <blockquote class="resident-voice-box" id="modal-resident-voice"></blockquote>
+          <div class="evidence-box" id="modal-evidence" hidden></div>
         </div>
 
         <!-- 中央VSマーク -->
@@ -548,6 +599,8 @@
   <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
 
   <script src="data.js"></script>
+  <!-- tools/build_opendata.py で作る地区データ（無くても動く） -->
+  <script src="opendata.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
