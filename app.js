@@ -278,8 +278,9 @@
       rankEl.appendChild(li);
     });
 
-    document.getElementById("data-sources").innerHTML =
-      "出典：" + (OPEN_DATA.sources || []).map((x) => escapeHtml(x.name)).join(" / ");
+    const srcList = Object.values(OPEN_DATA.indicators || {}).map((d) => d.source);
+    if (OPEN_DATA.areaSource) srcList.push(OPEN_DATA.areaSource);
+    document.getElementById("data-sources").innerHTML = "出典：" + srcList.map(escapeHtml).join(" / ");
   }
 
   // ==================== 8bit風Web Audio効果音シンセサイザー ====================

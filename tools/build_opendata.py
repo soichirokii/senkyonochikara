@@ -352,6 +352,7 @@ def main():
     ap.add_argument("--city", required=True)
     ap.add_argument("--areas", required=True)
     ap.add_argument("--area-name-prop", default="S_NAME")
+    ap.add_argument("--area-source", default="", help="地区境界・人口の出典表示")
     ap.add_argument("--area-pop-prop", help="人口の列（例: e-Stat の JINKO）。人口0の地区を除く")
     ap.add_argument("--gtfs", action="append", default=[], help="何度でも指定可（複数の事業者をまとめる）")
     ap.add_argument("--facility", action="append", default=[])
@@ -459,6 +460,7 @@ def main():
 
     payload = {
         "city": args.city,
+        "areaSource": args.area_source,
         "generatedAt": date.today().isoformat(),
         "indicators": {INDICATORS[i]["issueId"]: {k: v for k, v in INDICATORS[i].items() if k != "issueId"} | {"key": i}
                        for i in used},

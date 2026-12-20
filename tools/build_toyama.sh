@@ -36,6 +36,7 @@ python3 tools/build_opendata.py \
   --facility "library=$D/P27-13_16.shp:図書館" \
   --facility "nursery=$D/P14-21_16.geojson:P14_006=0504|0505" \
   --facility "clinic=$D/P04-20_16.geojson:P04_001=1|2" \
+  --area-source "地区の境界・人口：e-Stat 国勢調査2020 小地域" \
   --source-label "bus_trips=GTFSデータリポジトリ（富山地方鉄道・富山市コミュニティバス等）" \
   --source-label "library_dist=国土数値情報 文化施設（P27, 2013年）" \
   --source-label "nursery_dist=国土数値情報 福祉施設（P14, 2021年：保育所・認定こども園）" \
