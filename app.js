@@ -317,7 +317,7 @@
       const list = hits.length
         ? `<ul>${hits.map((x) => `<li><span class="rel rel-${x.relation}">${x.relation === "direct" ? "ぴったり" : "関係ありそう"}</span><span>${esc(x.p.title)}</span></li>`).join("")}</ul>`
         : `<p class="none">見つけた資料の中には、この悩みにふれた公約はありませんでした。</p>`;
-      return `<div class="cand"><div class="cand-head"><span class="cand-dot" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>${list}</div>`;
+      return `<div class="cand"><div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>${list}</div>`;
     }).join("");
 
     const blank = !m.answers.length
@@ -381,7 +381,7 @@
       });
       const n = picked.length;
       return `<div class="card">
-        <div class="cand-head"><span class="cand-dot" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>
+        <div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>
         <div class="score" style="margin-top:10px">
           <div class="score-bar"><span class="d" style="width:${(d.length / n) * 100}%"></span><span class="r" style="width:${(r.length / n) * 100}%"></span></div>
           <div class="score-legend"><span><i style="background:#10b981"></i>ぴったり ${d.length}こ</span><span><i style="background:#fbbf24"></i>関係ありそう ${r.length}こ</span><span>（えらんだ悩み ${n}こ中）</span></div>
@@ -524,7 +524,7 @@
       <p class="section-lead">${esc(ELECTION.date)} 投票。${esc(ELECTION.note)}<br><span class="source">出典：${srcLink(ELECTION.noteSrc)}</span></p>
       ${ELECTION.candidates.map((c) => `
         <div class="card cand-card">
-          <div class="cand-head"><span class="cand-dot" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}${c.elected ? "（当選）" : ""}<small class="no-furi">${esc(c.kana)}</small></span></div>
+          <div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}${c.elected ? "（当選）" : ""}<small class="no-furi">${esc(c.kana)}</small></span></div>
           <p style="margin:0;font-size:14px">${esc(c.profile)}</p>
           <ul class="pledge-list">${c.pledges.map((p) => `<li>${esc(p.title)} <span class="src-ref">［${p.src === "koho" ? "選挙公報の要約" : "報道"}］</span></li>`).join("")}</ul>
         </div>`).join("")}
