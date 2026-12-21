@@ -19,10 +19,32 @@
     statusFilter: "all",
     showAllPoliciesOnMap: true,
     soundEnabled: true,
+    furigana: true,
     currentEncounter: null, // { issueId, politicianId }
     diagnosisSelected: new Set(["issue_bus", "issue_library"]),
-    selectedArea: "" // オープンデータの地区ID
+    selectedArea: "", // オープンデータの地区ID
+    voices: [] // 家族・友だちから聞いた悩み { who, issueId, text }
   };
+
+  // ==================== 予算MP（市が使えるお金のたとえ） ====================
+  const MP_MAX = 100;
+
+  function getSolution(issueId, politicianId) {
+    const issue = getIssueById(issueId);
+    return issue ? issue.solutions.find((x) => x.politicianId === politicianId) : null;
+  }
+
+  function usedMP(exceptIssueId) {
+    return Object.entries(state.solvedIssues).reduce((sum, [issueId, polId]) => {
+      if (issueId === exceptIssueId) return sum;
+      const sol = getSolution(issueId, polId);
+      return sum + (sol && sol.cost ? sol.cost : 0);
+    }, 0);
+  }
+
+  function remainingMP(exceptIssueId) {
+    return MP_MAX - usedMP(exceptIssueId);
+  }
 
   // ==================== オープンデータ（地区ごとの困り度） ====================
   const HAS_OPEN_DATA = typeof OPEN_DATA !== "undefined" && OPEN_DATA && Array.isArray(OPEN_DATA.areas);
@@ -57,6 +79,25 @@
     return `${Number.isInteger(num) ? num : num.toFixed(1)}${unit}`;
   }
 
+  // 数字を、子どもにもわかる生活の言葉にする
+  function friendlyValue(def, value) {
+    if (value === null || value === undefined || !def) return "データなし";
+    if (def.key === "bus_trips") {
+      if (value < 0.5) return "近くにバスが来ない";
+      const oneWay = value / 2; // 上り・下りの合計なので半分にする
+      const perHour = oneWay / 15; // 朝6時〜夜9時の15時間で割る
+      if (perHour >= 1) return `バスが1時間に約${Math.round(perHour)}本`;
+      return `バスが1日に約${Math.max(1, Math.round(oneWay))}本`;
+    }
+    if (def.unit === "m") {
+      const walk = Math.round(value / 80);
+      if (walk <= 30) return `歩いて約${Math.max(1, walk)}分`;
+      const bike = Math.round(value / 250);
+      return `歩くと約${walk}分（自転車で約${bike}分）`;
+    }
+    return formatMetricValue(value, def.unit);
+  }
+
   function buildEvidenceHtml(issue) {
     if (!HAS_OPEN_DATA) return "";
     const def = OPEN_DATA.indicators && OPEN_DATA.indicators[issue.id];
@@ -68,19 +109,18 @@
       const avg = OPEN_DATA.cityAverage ? OPEN_DATA.cityAverage[issue.id] : null;
       const worsePct = Math.round(m.rank * 100);
       lines.push(
-        `<div class="evidence-main">${escapeHtml(area.name)}の${escapeHtml(def.label)}：<strong>${escapeHtml(
-          formatMetricValue(m.value, def.unit)
-        )}</strong>${
+        `<div class="evidence-main">${escapeHtml(area.name)}では：<strong>${escapeHtml(friendlyValue(def, m.value))}</strong>${
           avg !== null && avg !== undefined
-            ? `<span class="evidence-avg">（${escapeHtml(OPEN_DATA.city)}平均 ${escapeHtml(formatMetricValue(avg, def.unit))}）</span>`
+            ? `<span class="evidence-avg">（${escapeHtml(OPEN_DATA.city)}の平均は ${escapeHtml(friendlyValue(def, avg))}）</span>`
             : ""
         }</div>`,
+        `<div class="evidence-detail">${escapeHtml(def.label)}：${escapeHtml(formatMetricValue(m.value, def.unit))}</div>`,
         m.rank >= 0.5
-          ? `<div class="evidence-rank">${escapeHtml(OPEN_DATA.city)}の中で、困っている地区の上位 ${Math.max(1, 100 - worsePct)}%</div>`
-          : `<div class="evidence-rank good">${escapeHtml(OPEN_DATA.city)}の中では、比較的めぐまれた地区です</div>`
+          ? `<div class="evidence-rank">${escapeHtml(OPEN_DATA.city)}の中で、この悩みが大きい方から ${Math.max(1, 100 - worsePct)}% に入る町です</div>`
+          : `<div class="evidence-rank good">${escapeHtml(OPEN_DATA.city)}の中では、この悩みは小さい方の町です</div>`
       );
     } else if (def) {
-      lines.push(`<div class="evidence-main">上の「あなたの地区」を選ぶと、${escapeHtml(def.label)}をデータで確認できます。</div>`);
+      lines.push(`<div class="evidence-main">上で「あなたの町」をえらぶと、あなたの町のデータが見られるよ。</div>`);
     }
     stats.forEach((st) => {
       lines.push(`<div class="evidence-main">${escapeHtml(st.label)}：<strong>${escapeHtml(st.value)}</strong></div>`);
@@ -88,7 +128,7 @@
     if (!lines.length) return "";
     const sources = [def && def.source, ...stats.map((st) => st.source)].filter(Boolean);
     return `
-      <div class="evidence-title">📊 データで見る、この悩み</div>
+      <div class="evidence-title">📊 データで見ると…</div>
       ${lines.join("")}
       ${sources.length ? `<div class="evidence-source">出典：${sources.map(escapeHtml).join(" / ")}</div>` : ""}
     `;
@@ -148,6 +188,237 @@
       setSelectedArea("");
       document.getElementById("guide-message").textContent =
         "「地区の選択を解除したよ。町名を入れると、その地区のデータでモンスターの強さが変わるよ！」";
+    });
+  }
+
+  // ==================== 家族・友だちの悩み（なかまの声） ====================
+  const VOICE_WHO = ["おうちの人", "おじいちゃん・おばあちゃん", "きょうだい", "友だち", "近所の人", "自分"];
+  const VOICE_OTHER = "other";
+  const voiceDraft = { who: "", issueId: "" };
+
+  function voicesFor(issueId) {
+    return state.voices.filter((v) => v.issueId === issueId);
+  }
+
+  function renderVoiceChips(containerId, items, selected, onPick) {
+    const box = document.getElementById(containerId);
+    box.innerHTML = "";
+    items.forEach(({ value, label }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `chip-btn ${value === selected ? "active" : ""}`;
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        SoundFX.select();
+        onPick(value);
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function renderVoiceModal() {
+    renderVoiceChips(
+      "voice-who",
+      VOICE_WHO.map((w) => ({ value: w, label: w })),
+      voiceDraft.who,
+      (v) => {
+        voiceDraft.who = v;
+        renderVoiceModal();
+      }
+    );
+    renderVoiceChips(
+      "voice-issue",
+      [
+        ...GAME_DATA.issues.map((i) => ({ value: i.id, label: `${i.monsterName}（${i.title}）` })),
+        { value: VOICE_OTHER, label: "🆕 どれにもあてはまらない（新しいモンスター）" }
+      ],
+      voiceDraft.issueId,
+      (v) => {
+        voiceDraft.issueId = v;
+        renderVoiceModal();
+      }
+    );
+    const list = document.getElementById("voice-list");
+    list.innerHTML = state.voices.length ? `<div class="voice-q">あつまった なかまの声（${state.voices.length}）</div>` : "";
+    state.voices
+      .slice()
+      .reverse()
+      .forEach((v, idxFromEnd) => {
+        const idx = state.voices.length - 1 - idxFromEnd;
+        const issue = getIssueById(v.issueId);
+        const row = document.createElement("div");
+        row.className = "voice-row";
+        row.innerHTML = `<span class="voice-who-tag"></span><span class="voice-row-text"></span><button type="button" class="voice-del" aria-label="けす">✕</button>`;
+        row.querySelector(".voice-who-tag").textContent = v.who;
+        row.querySelector(".voice-row-text").textContent = `${issue ? issue.monsterName : "🆕 新しいモンスター"}${v.text ? "：" + v.text : ""}`;
+        row.querySelector(".voice-del").addEventListener("click", () => {
+          state.voices.splice(idx, 1);
+          saveState();
+          renderVoiceModal();
+          renderAll();
+        });
+        list.appendChild(row);
+      });
+  }
+
+  function openVoiceModal() {
+    SoundFX.select();
+    voiceDraft.who = "";
+    voiceDraft.issueId = "";
+    document.getElementById("voice-text").value = "";
+    renderVoiceModal();
+    document.getElementById("voice-modal").hidden = false;
+  }
+
+  function closeVoiceModal() {
+    document.getElementById("voice-modal").hidden = true;
+  }
+
+  function saveVoice() {
+    if (!voiceDraft.who || !voiceDraft.issueId) {
+      showToast("①だれに聞いたか と ②どのモンスターか をえらんでね");
+      return;
+    }
+    const text = document.getElementById("voice-text").value.trim().slice(0, 60);
+    state.voices.push({ who: voiceDraft.who, issueId: voiceDraft.issueId, text });
+    if (voiceDraft.issueId !== VOICE_OTHER) state.diagnosisSelected.add(voiceDraft.issueId);
+    saveState();
+    SoundFX.partyJoin();
+    const issue = getIssueById(voiceDraft.issueId);
+    showToast(issue ? `${issue.monsterName}に なかまの声が とどいた！` : "新しいモンスターの声を記録したよ");
+    voiceDraft.who = "";
+    voiceDraft.issueId = "";
+    document.getElementById("voice-text").value = "";
+    renderVoiceModal();
+    renderAll();
+  }
+
+  function initVoices() {
+    document.getElementById("open-voice-btn").addEventListener("click", openVoiceModal);
+    document.getElementById("close-voice-btn").addEventListener("click", closeVoiceModal);
+    document.getElementById("voice-save-btn").addEventListener("click", saveVoice);
+    document.getElementById("voice-modal").addEventListener("click", (e) => {
+      if (e.target.id === "voice-modal") closeVoiceModal();
+    });
+  }
+
+  // ==================== 地図・いまいる場所で町をえらぶ ====================
+  function nearestArea(lat, lon) {
+    let best = null;
+    let bestD = Infinity;
+    const k = Math.cos((lat * Math.PI) / 180);
+    OPEN_DATA.areas.forEach((a) => {
+      const dy = a.center[0] - lat;
+      const dx = (a.center[1] - lon) * k;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = a;
+      }
+    });
+    // 約3km以上はなれていたら、市の外とみなす
+    return Math.sqrt(bestD) * 111 > 3 ? null : best;
+  }
+
+  let pickMap = null;
+  let pickMarker = null;
+  let pickedAreaId = "";
+
+  function showPicked(area) {
+    pickedAreaId = area ? area.id : "";
+    document.getElementById("area-pick-result").textContent = area
+      ? `「${area.name}」だね！`
+      : `${OPEN_DATA.city}の外みたい。もう一度タップしてね`;
+    document.getElementById("area-pick-ok-btn").disabled = !area;
+  }
+
+  function openAreaMap() {
+    const modal = document.getElementById("area-map-modal");
+    modal.hidden = false;
+    SoundFX.select();
+    if (typeof L === "undefined") {
+      document.getElementById("area-pick-result").textContent = "地図を読み込めませんでした。町の名前を入れてね";
+      return;
+    }
+    const current = getSelectedArea();
+    if (!pickMap) {
+      pickMap = L.map("area-pick-map", { zoomControl: true });
+      // 国土地理院の地図タイル（政府のオープンデータ）
+      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>'
+      }).addTo(pickMap);
+      pickMap.on("click", (e) => {
+        const area = nearestArea(e.latlng.lat, e.latlng.lng);
+        if (pickMarker) pickMarker.remove();
+        pickMarker = L.marker(e.latlng).addTo(pickMap);
+        SoundFX.select();
+        showPicked(area);
+      });
+    }
+    setTimeout(() => {
+      pickMap.invalidateSize();
+      if (current) {
+        pickMap.setView(current.center, 15);
+      } else {
+        // 人口の多い地区がまとまるあたりを最初に見せる
+        const sorted = [...OPEN_DATA.areas].sort((a, b) => (b.population || 0) - (a.population || 0)).slice(0, 50);
+        const lat = sorted.reduce((s2, a) => s2 + a.center[0], 0) / sorted.length;
+        const lon = sorted.reduce((s2, a) => s2 + a.center[1], 0) / sorted.length;
+        pickMap.setView([lat, lon], 13);
+      }
+    }, 50);
+    showPicked(current);
+    if (!current) {
+      document.getElementById("area-pick-result").textContent = "地図をタップしてね（ピンチで大きくできるよ）";
+      document.getElementById("area-pick-ok-btn").disabled = true;
+    }
+  }
+
+  function closeAreaMap() {
+    document.getElementById("area-map-modal").hidden = true;
+  }
+
+  function applyArea(area) {
+    if (!area) return;
+    document.getElementById("area-select").value = area.name;
+    setSelectedArea(area.id);
+  }
+
+  function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      showToast("この端末では いまいる場所が使えません。地図でえらんでね");
+      return;
+    }
+    showToast("いまいる場所をさがしています…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        // 位置そのものは保存せず、いちばん近い町だけを使う
+        const area = nearestArea(pos.coords.latitude, pos.coords.longitude);
+        if (area) {
+          applyArea(area);
+          showToast(`「${area.name}」にしたよ！`);
+        } else {
+          showToast(`${OPEN_DATA.city}の外にいるみたい。地図でえらんでね`);
+        }
+      },
+      () => showToast("いまいる場所がわかりませんでした。地図でえらんでね"),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+    );
+  }
+
+  function initAreaPickers() {
+    if (!HAS_OPEN_DATA) return;
+    document.getElementById("area-map-btn").addEventListener("click", openAreaMap);
+    document.getElementById("area-geo-btn").addEventListener("click", useCurrentLocation);
+    document.getElementById("close-area-map-btn").addEventListener("click", closeAreaMap);
+    document.getElementById("area-map-modal").addEventListener("click", (e) => {
+      if (e.target.id === "area-map-modal") closeAreaMap();
+    });
+    document.getElementById("area-pick-ok-btn").addEventListener("click", () => {
+      const area = OPEN_DATA.areas.find((a) => a.id === pickedAreaId);
+      closeAreaMap();
+      applyArea(area);
     });
   }
 
@@ -239,18 +510,18 @@
     const avg = OPEN_DATA.cityAverage ? OPEN_DATA.cityAverage[dataIssueId] : null;
     document.getElementById("data-summary").innerHTML = `
       <div class="data-sum-title">${escapeHtml(issue.monsterName)}：${escapeHtml(def.label)}</div>
-      <div>${escapeHtml(OPEN_DATA.city)}の町丁目平均：<strong>${escapeHtml(formatMetricValue(avg, def.unit))}</strong></div>
+      <div>${escapeHtml(OPEN_DATA.city)}の平均：<strong>${escapeHtml(friendlyValue(def, avg))}</strong></div>
       ${
         totalPop
-          ? `<div>困り度★4以上の地区に住む人：<strong>約${Math.round(strongPop / 100) * 100}人</strong>（人口の${Math.round(
+          ? `<div>このモンスターが強い町（★4以上）に住む人：<strong>約${Math.round(strongPop / 100) * 100}人</strong>（市の${Math.round(
               (strongPop / totalPop) * 100
             )}%）</div>`
           : ""
       }
       ${
         me && me.metrics[dataIssueId]
-          ? `<div>あなたの地区（${escapeHtml(me.name)}）：<strong>${escapeHtml(
-              formatMetricValue(me.metrics[dataIssueId].value, def.unit)
+          ? `<div>あなたの町（${escapeHtml(me.name)}）：<strong>${escapeHtml(
+              friendlyValue(def, me.metrics[dataIssueId].value)
             )}</strong> 困り度 ${formatStars(me.metrics[dataIssueId].stars)}</div>`
           : ""
       }
@@ -269,8 +540,8 @@
     rankEl.innerHTML = "";
     ranking.forEach((a) => {
       const li = document.createElement("li");
-      li.innerHTML = `<button type="button" class="data-rank-btn">${escapeHtml(a.name)}</button>
-        <span>${escapeHtml(formatMetricValue(a.metrics[dataIssueId].value, def.unit))}・人口${a.population}人</span>`;
+      li.innerHTML = `<button type="button" class="data-rank-btn no-furi">${escapeHtml(a.name)}</button>
+        <span>${escapeHtml(friendlyValue(def, a.metrics[dataIssueId].value))}・${a.population}人が住む</span>`;
       li.querySelector("button").addEventListener("click", () => {
         document.getElementById("area-select").value = a.name;
         setSelectedArea(a.id);
@@ -382,7 +653,9 @@
         solvedIssues: state.solvedIssues,
         myParty: state.myParty,
         soundEnabled: state.soundEnabled,
-        selectedArea: state.selectedArea
+        furigana: state.furigana,
+        selectedArea: state.selectedArea,
+        voices: state.voices
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (_) {
@@ -402,8 +675,14 @@
         if (Array.isArray(parsed.myParty)) {
           state.myParty = parsed.myParty;
         }
+        if (Array.isArray(parsed.voices)) {
+          state.voices = parsed.voices.filter((v) => v && typeof v.who === "string").slice(0, 200);
+        }
         if (typeof parsed.selectedArea === "string") {
           state.selectedArea = parsed.selectedArea;
+        }
+        if (typeof parsed.furigana === "boolean") {
+          state.furigana = parsed.furigana;
         }
         if (typeof parsed.soundEnabled === "boolean") {
           state.soundEnabled = parsed.soundEnabled;
@@ -447,7 +726,14 @@
     document.getElementById("solved-count-label").textContent = `解決した悩み ${solvedCount} / ${total}`;
     document.getElementById("hope-bar-fill").style.width = `${pct}%`;
     document.getElementById("party-count-badge").textContent = String(state.myParty.length);
+    const mpLeft = remainingMP();
+    document.getElementById("mp-count-label").textContent = `のこり ${mpLeft} / ${MP_MAX}`;
+    document.getElementById("mp-bar-fill").style.width = `${Math.max(0, (mpLeft / MP_MAX) * 100)}%`;
 
+    document.body.classList.toggle("furi-off", !state.furigana);
+    const furiBtn = document.getElementById("toggle-furigana-btn");
+    furiBtn.textContent = state.furigana ? "あ ふりがな: ON" : "あ ふりがな: OFF";
+    furiBtn.setAttribute("aria-pressed", String(state.furigana));
     const soundBtn = document.getElementById("toggle-sound-btn");
     soundBtn.textContent = state.soundEnabled ? "🔊 効果音: ON" : "🔇 効果音: OFF";
     soundBtn.setAttribute("aria-pressed", String(state.soundEnabled));
@@ -495,11 +781,14 @@
           spot.classList.add(metric.stars <= 2 ? "is-weak" : metric.stars >= 4 ? "is-strong" : "is-mid");
         }
         const lvTag = metric ? `<span class="spot-level-tag">Lv.${effectiveLevel(issue)}</span>` : "";
+        const vCount = voicesFor(issue.id).length;
+        const voiceTag = vCount ? `<span class="spot-voice-tag">👪 なかまの声 ${vCount}</span>` : "";
         spot.innerHTML = `
           <button type="button" class="spot-trigger-btn" aria-label="悩み：${escapeHtml(issue.title)} を解決できる候補者を見る">
             <div class="trouble-speech-bubble">${escapeHtml(issue.shortBubble)}</div>
             <div class="spot-monster-sprite">${PIXEL_SVGS[issue.monsterKey] || ""}</div>
             ${lvTag}
+            ${voiceTag}
             <span class="spot-click-badge">⚔️ 誰が解決？</span>
           </button>
           <div class="policy-mini-bubble ${sideClass}" role="button" tabindex="0" aria-label="${escapeHtml(primaryPol.name)}の政策：${escapeHtml(primarySol.skillName)}">
@@ -912,6 +1201,16 @@
 
     document.getElementById("encounter-issue-title").textContent = `「${issue.title}」`;
     document.getElementById("modal-resident-voice").textContent = issue.residentVoice;
+    const myVoices = voicesFor(issue.id);
+    const vbox = document.getElementById("modal-voices");
+    vbox.hidden = !myVoices.length;
+    vbox.innerHTML = myVoices.length ? `<div class="evidence-title">👪 なかまの声（${myVoices.length}）</div>` : "";
+    myVoices.forEach((v) => {
+      const d = document.createElement("div");
+      d.className = "voice-line";
+      d.textContent = `${v.who}${v.text ? "：「" + v.text + "」" : "も こまっている"}`;
+      vbox.appendChild(d);
+    });
     const evidenceEl = document.getElementById("modal-evidence");
     const evidenceHtml = buildEvidenceHtml(issue);
     evidenceEl.innerHTML = evidenceHtml;
@@ -958,9 +1257,29 @@
     // 政策詳細＆メリット（Before/After）
     document.getElementById("modal-skill-title").textContent = `『${solution.skillName}』`;
     document.getElementById("modal-how-to-solve").textContent = solution.howToSolve;
+    document.getElementById("modal-easy").textContent = solution.easy ? `かんたんに言うと：${solution.easy}` : "";
+    document.getElementById("modal-easy").hidden = !solution.easy;
+    const mpAvail = remainingMP(issue.id);
+    const costEl = document.getElementById("modal-skill-cost");
+    costEl.textContent = solution.cost ? `💧 使う予算MP：${solution.cost}（のこり ${mpAvail}）` : "";
+    costEl.classList.toggle("short", Boolean(solution.cost) && solution.cost > mpAvail && !isSolvedByCurrent);
     document.getElementById("modal-how-realized").textContent = solution.howRealized;
     document.getElementById("modal-before-pain").textContent = issue.beforePain;
     document.getElementById("modal-user-benefit").textContent = solution.userBenefit;
+
+    // 解決をやめる（予算MPを返す）
+    const undoBtn = document.getElementById("undo-solve-btn");
+    undoBtn.hidden = !isSolvedAny;
+    undoBtn.onclick = () => {
+      delete state.solvedIssues[issue.id];
+      saveState();
+      SoundFX.select();
+      showToast("解決をやめて、予算MPをもどしたよ");
+      renderHUD();
+      renderMap();
+      renderQuestCards();
+      renderEncounterModalContent();
+    };
 
     // 実行コマンドボタン
     const execBtn = document.getElementById("execute-policy-btn");
@@ -980,6 +1299,15 @@
   }
 
   function executePolicySolution(issue, politician, solution) {
+    const cost = solution.cost || 0;
+    const avail = remainingMP(issue.id);
+    if (cost > avail) {
+      SoundFX.select();
+      showToast(`💧 予算MPが足りない！（${cost}いるけど、のこり${avail}）ほかの解決をやめるか、MPの少ない政策をえらぼう`);
+      document.getElementById("guide-message").textContent =
+        "「市のお金にはかぎりがあるんだ。全部のモンスターはたおせないから、どれを先にたおすか考えよう！解決ずみのモンスターをえらぶと、やめることもできるよ」";
+      return;
+    }
     SoundFX.fanfare();
     state.solvedIssues[issue.id] = politician.id;
     saveState();
@@ -1214,6 +1542,13 @@
     });
 
     // 上部ボタン（効果音トグル・リセット・悩み診断）
+    document.getElementById("toggle-furigana-btn").addEventListener("click", () => {
+      state.furigana = !state.furigana;
+      SoundFX.select();
+      saveState();
+      renderHUD();
+    });
+
     document.getElementById("toggle-sound-btn").addEventListener("click", () => {
       state.soundEnabled = !state.soundEnabled;
       if (state.soundEnabled) SoundFX.select();
@@ -1253,10 +1588,14 @@
       if (e.key === "Escape") {
         if (!document.getElementById("encounter-modal").hidden) closeEncounterModal();
         if (!document.getElementById("diagnosis-modal").hidden) closeDiagnosisModal();
+        if (!document.getElementById("area-map-modal").hidden) closeAreaMap();
+        if (!document.getElementById("voice-modal").hidden) closeVoiceModal();
       }
     });
 
     initAreaSelector();
+    initAreaPickers();
+    initVoices();
 
     // 初回描画
     renderHUD();

@@ -17,7 +17,7 @@
       <div class="brand-area">
         <div class="brand-badge">逆引き政策RPG</div>
         <h1 class="brand-title">⚔️ せんきょの<span class="gold-text">ちから</span></h1>
-        <p class="brand-subtitle">〜「自分の困りごと」を誰が・どう解決してくれるかがわかる街〜</p>
+        <p class="brand-subtitle">〜「自分の困りごと」を、だれが・どうやって解決してくれるかがわかる〜</p>
       </div>
 
       <div class="hud-status-panel">
@@ -29,11 +29,24 @@
           <div class="hp-bar-track" aria-label="街の悩み解決ゲージ">
             <div class="hp-bar-fill" id="hope-bar-fill" style="width: 0%;"></div>
           </div>
+          <div class="hope-top-row mp-row">
+            <span class="mp-label" title="市が使えるお金のたとえ（架空）">💧 <ruby>予算<rt>よさん</rt></ruby>MP</span>
+            <span class="hope-count-text" id="mp-count-label">100 / 100</span>
+          </div>
+          <div class="hp-bar-track mp-track" aria-label="のこりの予算MP">
+            <div class="mp-bar-fill" id="mp-bar-fill" style="width: 100%;"></div>
+          </div>
         </div>
 
         <div class="hud-actions">
           <button type="button" class="rpg-btn btn-accent" id="open-diagnosis-btn">
-            🧭 自分の悩みから診断
+            🧭 自分の悩みから候補者をさがす
+          </button>
+          <button type="button" class="rpg-btn btn-accent" id="open-voice-btn">
+            👪 <ruby>家族<rt>かぞく</rt></ruby>・<ruby>友<rt>とも</rt></ruby>だちの<ruby>悩<rt>なや</rt></ruby>みを<ruby>聞<rt>き</rt></ruby>いてきた
+          </button>
+          <button type="button" class="rpg-btn btn-ghost" id="toggle-furigana-btn" aria-pressed="true">
+            あ ふりがな: ON
           </button>
           <button type="button" class="rpg-btn btn-ghost" id="toggle-sound-btn" aria-pressed="true">
             🔊 効果音: ON
@@ -51,19 +64,21 @@
       <div class="dialogue-content">
         <span class="dialogue-speaker">街の案内人（冒険者）</span>
         <p class="dialogue-text" id="guide-message">
-          「政策まとめサイトを見ても、自分にどうプラスか分かりにくいよね。まずはマップ上の<strong>『悩みの吹き出し（モンスター）』</strong>をクリックしてみて！誰がどう解決してくれるか一発でわかるよ！」
+          「まずは下で<strong>自分の町</strong>をえらんでね！そのあと、地図の上の<strong>モンスター（町の悩み）</strong>をタップすると、だれがどうやって解決してくれるかがわかるよ！」
         </p>
       </div>
     </section>
 
     <!-- ==================== オープンデータ：あなたの地区 ==================== -->
     <section class="area-bar" id="area-bar" hidden>
-      <label class="area-bar-label" for="area-select">📍 あなたの地区</label>
+      <label class="area-bar-label" for="area-select">🏠 あなたの<ruby>町<rt>まち</rt></ruby></label>
       <input id="area-select" class="rpg-select area-select" list="area-options" autocomplete="off"
-        placeholder="町名を入力（例：桜町一丁目）→ 悩みモンスターの強さがデータで変わる" aria-label="住んでいる地区（町丁目）を入力" />
+        placeholder="町の名前を入れる（れい：桜町一丁目）" aria-label="住んでいる地区（町丁目）を入力" />
       <datalist id="area-options"></datalist>
-      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-clear-btn" hidden>✕ 解除</button>
-      <span class="area-bar-note" id="area-bar-note"></span>
+      <button type="button" class="rpg-btn btn-accent btn-small" id="area-map-btn">🗺️ <ruby>地図<rt>ちず</rt></ruby>でえらぶ</button>
+      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-geo-btn">📍 いまいる<ruby>場所<rt>ばしょ</rt></ruby></button>
+      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-clear-btn" hidden>✕ やめる</button>
+      <span class="area-bar-note no-furi" id="area-bar-note"></span>
     </section>
 
     <!-- ==================== メインモード切替タブ ==================== -->
@@ -76,7 +91,7 @@
         data-tab="map"
         id="tab-btn-map"
       >
-        🗺️ 街の悩みマップ<span class="tab-sub">（フィールド探索）</span>
+        🗺️ 町の悩みマップ<span class="tab-sub">（フィールド探索）</span>
       </button>
       <button
         type="button"
@@ -108,7 +123,7 @@
         id="tab-btn-data"
         hidden
       >
-        📊 データで見る街<span class="tab-sub">（オープンデータ）</span>
+        📊 データで見る町<span class="tab-sub">（オープンデータ）</span>
       </button>
     </nav>
 
@@ -118,7 +133,7 @@
       <section class="tab-panel active" id="panel-map" role="tabpanel" aria-labelledby="tab-btn-map">
         <div class="map-toolbar">
           <div class="map-toolbar-left">
-            <span class="toolbar-hint">👆 モンスター（住民の困りごと）をクリックして解決策をチェック！</span>
+            <span class="toolbar-hint">👆 モンスター（町の悩み）をタップしてみよう！</span>
           </div>
           <div class="map-toolbar-right">
             <label class="policy-preview-toggle">
@@ -374,7 +389,7 @@
         <!-- マップ下部の冒険ログバー -->
         <div class="map-adventure-log">
           <span class="log-cursor">▶</span>
-          <span id="adventure-log-text">街には6つの「住民の悩みモンスター」が出現中！気になる吹き出しをクリックして解決できる政治家を探そう。</span>
+          <span id="adventure-log-text">町に6ぴきの「悩みモンスター」があらわれた！気になる吹き出しをタップして、たおせる候補者をさがそう。</span>
         </div>
       </section>
 
@@ -414,7 +429,7 @@
       <section class="tab-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
         <div class="data-head">
           <h2 id="data-title">📊 データで見る街の悩み</h2>
-          <p class="data-lead">町丁目ごとにオープンデータで「困り度」を計算しました。赤いほど、その悩みモンスターが強い地区です。</p>
+          <p class="data-lead">町ごとに、国や市が公開しているデータ（オープンデータ）で「困り度」を計算しました。赤い町ほど、そのモンスターが強い町です。</p>
           <div class="category-chips" id="data-issue-chips" role="group" aria-label="表示する悩み"></div>
         </div>
         <div class="data-body">
@@ -427,12 +442,12 @@
               <i style="background:#facc15"></i>★3
               <i style="background:#fb923c"></i>★4
               <i style="background:#ef4444"></i>★5
-              <span class="data-legend-me">◎ あなたの地区</span>
+              <span class="data-legend-me">◎ あなたの町</span>
             </div>
           </div>
           <div class="data-side">
             <div class="data-summary" id="data-summary"></div>
-            <h3 class="data-sub">モンスターがいちばん強い地区 TOP10（人口100人以上）</h3>
+            <h3 class="data-sub">モンスターがいちばん強い町 TOP10（100人以上が住む町）</h3>
             <ol class="data-ranking" id="data-ranking"></ol>
             <div class="data-sources" id="data-sources"></div>
           </div>
@@ -468,7 +483,7 @@
       <div class="modal-top-bar">
         <div class="modal-badges">
           <span class="badge-category" id="modal-issue-category">移動・交通</span>
-          <span class="badge-area" id="modal-issue-area">学園エリア</span>
+          <span class="badge-area no-furi" id="modal-issue-area">学園エリア</span>
           <span class="badge-urgency" id="modal-issue-urgency">困り度 ★★★★☆</span>
         </div>
         <button type="button" class="modal-close-btn" id="close-encounter-btn" aria-label="閉じる">✕ とじる</button>
@@ -491,6 +506,7 @@
           </div>
           <h3 class="encounter-issue-title" id="encounter-issue-title">学校に行くバスが少ない</h3>
           <blockquote class="resident-voice-box" id="modal-resident-voice"></blockquote>
+          <div class="evidence-box voices-box" id="modal-voices" hidden></div>
           <div class="evidence-box" id="modal-evidence" hidden></div>
         </div>
 
@@ -530,11 +546,13 @@
         <div class="skill-banner">
           <span class="skill-tag">発動スキル（政策）</span>
           <h4 class="skill-title" id="modal-skill-title">コミュニティバス通学便・倍増計画</h4>
+          <span class="skill-cost" id="modal-skill-cost"></span>
         </div>
+        <p class="easy-box" id="modal-easy"></p>
 
         <div class="solution-columns">
           <div class="solution-box how-box">
-            <h5>🛠️ どのように解決するのか？（具体策と財源・時期）</h5>
+            <h5>🛠️ くわしいやり方（お金をどこから出すか・いつまでに）</h5>
             <p class="how-text" id="modal-how-to-solve"></p>
             <div class="realize-note" id="modal-how-realized"></div>
           </div>
@@ -560,6 +578,9 @@
       <div class="modal-action-footer">
         <button type="button" class="rpg-btn btn-CommandPrimary" id="execute-policy-btn">
           ⚡ この候補者の政策スキルで悩みを解決する！（街の変化を見る）
+        </button>
+        <button type="button" class="rpg-btn btn-ghost" id="undo-solve-btn" hidden>
+          ↩️ この解決をやめる（MPをもどす）
         </button>
         <button type="button" class="rpg-btn btn-ghost" id="close-encounter-footer-btn">
           もどる
@@ -595,12 +616,62 @@
     </div>
   </div>
 
+  <!-- 家族・友だちの悩みを追加 -->
+  <div class="rpg-modal-backdrop" id="voice-modal" hidden>
+    <div class="rpg-modal-window voice-window" role="dialog" aria-modal="true" aria-labelledby="voice-title">
+      <div class="modal-top-bar">
+        <h3 id="voice-title" class="diagnosis-heading">👪 なかまの<ruby>悩<rt>なや</rt></ruby>みを<ruby>持<rt>も</rt></ruby>ち<ruby>帰<rt>かえ</rt></ruby>ろう</h3>
+        <button type="button" class="modal-close-btn" id="close-voice-btn" aria-label="閉じる">✕ とじる</button>
+      </div>
+      <p class="voice-lead">おうちの<ruby>人<rt>ひと</rt></ruby>や<ruby>友<rt>とも</rt></ruby>だちに「<ruby>町<rt>まち</rt></ruby>でこまっていることある？」と<ruby>聞<rt>き</rt></ruby>いてみよう。<ruby>聞<rt>き</rt></ruby>いた<ruby>悩<rt>なや</rt></ruby>みは、モンスターの「なかまの<ruby>声<rt>こえ</rt></ruby>」になるよ。</p>
+      <div class="voice-step">
+        <div class="voice-q">① だれに<ruby>聞<rt>き</rt></ruby>いた？</div>
+        <div class="voice-chips" id="voice-who"></div>
+      </div>
+      <div class="voice-step">
+        <div class="voice-q">② どのモンスターに<ruby>近<rt>ちか</rt></ruby>い？</div>
+        <div class="voice-chips" id="voice-issue"></div>
+      </div>
+      <div class="voice-step">
+        <div class="voice-q">③ ひとことメモ（なくてもOK）</div>
+        <input type="text" id="voice-text" class="rpg-select voice-text" maxlength="60" placeholder="れい：夜、駅からの道がくらくてこわい" />
+        <div class="voice-warn">※ 人の<ruby>名前<rt>なまえ</rt></ruby>や<ruby>住所<rt>じゅうしょ</rt></ruby>は<ruby>書<rt>か</rt></ruby>かないでね（この<ruby>端末<rt>たんまつ</rt></ruby>の<ruby>中<rt>なか</rt></ruby>だけに<ruby>保存<rt>ほぞん</rt></ruby>されます）</div>
+      </div>
+      <div class="area-pick-actions">
+        <button type="button" class="rpg-btn btn-accent" id="voice-save-btn">なかまの<ruby>声<rt>こえ</rt></ruby>を<ruby>追加<rt>ついか</rt></ruby>する</button>
+      </div>
+      <div class="voice-list" id="voice-list"></div>
+    </div>
+  </div>
+
+  <!-- 地図で町をえらぶ -->
+  <div class="rpg-modal-backdrop" id="area-map-modal" hidden>
+    <div class="rpg-modal-window area-map-window" role="dialog" aria-modal="true" aria-labelledby="area-map-title">
+      <div class="modal-top-bar">
+        <h3 id="area-map-title" class="diagnosis-heading">🗺️ <ruby>地図<rt>ちず</rt></ruby>で、<ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>の<ruby>近<rt>ちか</rt></ruby>くをタップしよう</h3>
+        <button type="button" class="modal-close-btn" id="close-area-map-btn" aria-label="閉じる">✕ とじる</button>
+      </div>
+      <p class="area-map-note">
+        <ruby>家<rt>いえ</rt></ruby>そのものではなく、<ruby>町<rt>まち</rt></ruby>（○○<ruby>一丁目<rt>いっちょうめ</rt></ruby>くらい）だけを<ruby>使<rt>つか</rt></ruby>います。<ruby>名前<rt>なまえ</rt></ruby>や<ruby>住所<rt>じゅうしょ</rt></ruby>は<ruby>保存<rt>ほぞん</rt></ruby>しません。
+      </p>
+      <div id="area-pick-map" class="area-pick-map" role="application" aria-label="町をえらぶ地図"></div>
+      <div class="area-pick-result no-furi" id="area-pick-result">まだ えらんでいません</div>
+      <div class="area-pick-actions">
+        <button type="button" class="rpg-btn btn-accent" id="area-pick-ok-btn" disabled>この<ruby>町<rt>まち</rt></ruby>にする</button>
+      </div>
+      <p class="area-map-credit">地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a></p>
+    </div>
+  </div>
+
   <!-- トースト通知（レベルアップ・パーティ追加演出） -->
   <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
 
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data.js"></script>
   <!-- tools/build_opendata.py で作る地区データ（無くても動く） -->
   <script src="opendata.js"></script>
   <script src="app.js"></script>
+  <script src="furigana.js"></script>
 </body>
 </html>
