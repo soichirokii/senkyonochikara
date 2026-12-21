@@ -1,675 +1,208 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>せんきょのちから ― 住民の悩みから逆引きする政策RPG</title>
-  <!-- RPG風のドット絵日本語フォントと読みやすい丸ゴシックフォント -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>せんきょのちから｜徳島市の悩みモンスターと公約をくらべよう</title>
+  <meta name="description" content="自分の町の困りごとをオープンデータで「モンスター」にして、過去の選挙の公約とくらべる、主権者教育のためのWebアプリ（徳島市版）">
+  <meta name="theme-color" content="#1e1b4b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- ==================== 上部RPGステータスヘッダー ==================== -->
-    <header class="rpg-header">
-      <div class="brand-area">
-        <div class="brand-badge">逆引き政策RPG</div>
-        <h1 class="brand-title">⚔️ せんきょの<span class="gold-text">ちから</span></h1>
-        <p class="brand-subtitle">〜「自分の困りごと」を、だれが・どうやって解決してくれるかがわかる〜</p>
-      </div>
-
-      <div class="hud-status-panel">
-        <div class="hope-level-box">
-          <div class="hope-top-row">
-            <span class="hope-level-badge" id="town-level-label">街の希望 Lv.1</span>
-            <span class="hope-count-text" id="solved-count-label">解決した悩み 0 / 6</span>
-          </div>
-          <div class="hp-bar-track" aria-label="街の悩み解決ゲージ">
-            <div class="hp-bar-fill" id="hope-bar-fill" style="width: 0%;"></div>
-          </div>
-          <div class="hope-top-row mp-row">
-            <span class="mp-label" title="市が使えるお金のたとえ（架空）">💧 <ruby>予算<rt>よさん</rt></ruby>MP</span>
-            <span class="hope-count-text" id="mp-count-label">100 / 100</span>
-          </div>
-          <div class="hp-bar-track mp-track" aria-label="のこりの予算MP">
-            <div class="mp-bar-fill" id="mp-bar-fill" style="width: 100%;"></div>
-          </div>
-        </div>
-
-        <div class="hud-actions">
-          <button type="button" class="rpg-btn btn-accent" id="open-diagnosis-btn">
-            🧭 自分の悩みから候補者をさがす
-          </button>
-          <button type="button" class="rpg-btn btn-accent" id="open-voice-btn">
-            👪 <ruby>家族<rt>かぞく</rt></ruby>・<ruby>友<rt>とも</rt></ruby>だちの<ruby>悩<rt>なや</rt></ruby>みを<ruby>聞<rt>き</rt></ruby>いてきた
-          </button>
-          <button type="button" class="rpg-btn btn-ghost" id="toggle-furigana-btn" aria-pressed="true">
-            あ ふりがな: ON
-          </button>
-          <button type="button" class="rpg-btn btn-ghost" id="toggle-sound-btn" aria-pressed="true">
-            🔊 効果音: ON
-          </button>
-          <button type="button" class="rpg-btn btn-ghost" id="reset-progress-btn" title="解決状態を初期状態に戻します">
-            🔄 リセット
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- ==================== ナビゲーターメッセージ枠 ==================== -->
-    <section class="rpg-dialogue-bar" aria-live="polite">
-      <div class="dialogue-avatar" id="guide-hero-icon" aria-hidden="true"></div>
-      <div class="dialogue-content">
-        <span class="dialogue-speaker">街の案内人（冒険者）</span>
-        <p class="dialogue-text" id="guide-message">
-          「まずは下で<strong>自分の町</strong>をえらんでね！そのあと、地図の上の<strong>モンスター（町の悩み）</strong>をタップすると、だれがどうやって解決してくれるかがわかるよ！」
-        </p>
-      </div>
-    </section>
-
-    <!-- ==================== オープンデータ：あなたの地区 ==================== -->
-    <section class="area-bar" id="area-bar" hidden>
-      <label class="area-bar-label" for="area-select">🏠 あなたの<ruby>町<rt>まち</rt></ruby></label>
-      <input id="area-select" class="rpg-select area-select" list="area-options" autocomplete="off"
-        placeholder="町の名前を入れる（れい：桜町一丁目）" aria-label="住んでいる地区（町丁目）を入力" />
-      <datalist id="area-options"></datalist>
-      <button type="button" class="rpg-btn btn-accent btn-small" id="area-map-btn">🗺️ <ruby>地図<rt>ちず</rt></ruby>でえらぶ</button>
-      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-geo-btn">📍 いまいる<ruby>場所<rt>ばしょ</rt></ruby></button>
-      <button type="button" class="rpg-btn btn-ghost btn-small" id="area-clear-btn" hidden>✕ やめる</button>
-      <span class="area-bar-note no-furi" id="area-bar-note"></span>
-    </section>
-
-    <!-- ==================== メインモード切替タブ ==================== -->
-    <nav class="rpg-tabs" role="tablist" aria-label="表示モード切り替え">
-      <button
-        type="button"
-        class="rpg-tab active"
-        role="tab"
-        aria-selected="true"
-        data-tab="map"
-        id="tab-btn-map"
-      >
-        🗺️ 町の悩みマップ<span class="tab-sub">（フィールド探索）</span>
-      </button>
-      <button
-        type="button"
-        class="rpg-tab"
-        role="tab"
-        aria-selected="false"
-        data-tab="quests"
-        id="tab-btn-quests"
-      >
-        📜 クエストボード<span class="tab-sub">（悩みから逆引き検索）</span>
-      </button>
-      <button
-        type="button"
-        class="rpg-tab"
-        role="tab"
-        aria-selected="false"
-        data-tab="party"
-        id="tab-btn-party"
-      >
-        🛡️ 候補者図鑑＆マイパーティ
-        <span class="party-count-pill" id="party-count-badge">0</span>
-      </button>
-      <button
-        type="button"
-        class="rpg-tab"
-        role="tab"
-        aria-selected="false"
-        data-tab="data"
-        id="tab-btn-data"
-        hidden
-      >
-        📊 データで見る町<span class="tab-sub">（オープンデータ）</span>
-      </button>
+  <header class="topbar">
+    <button class="brand" type="button" data-go="town" aria-label="はじめにもどる">
+      <span class="brand-mark" aria-hidden="true">⚔️</span>
+      <span class="brand-text"><span class="brand-title">せんきょのちから</span><span class="brand-sub no-furi">徳島市版</span></span>
+    </button>
+    <nav class="topnav" aria-label="メニュー（PC）">
+      <button type="button" class="topnav-btn is-active" data-go="town">まち</button>
+      <button type="button" class="topnav-btn" data-go="map">データ</button>
+      <button type="button" class="topnav-btn" data-go="election">せんきょ</button>
+      <button type="button" class="topnav-btn" data-go="guide">つかいかた</button>
     </nav>
+    <button id="furi-toggle" class="furi-toggle" type="button" aria-pressed="true" title="漢字にふりがなをつける">
+      <span class="furi-icon" aria-hidden="true">あ</span><span class="furi-label">ふりがな</span>
+    </button>
+  </header>
 
-    <!-- ==================== メインコンテンツ領域 ==================== -->
-    <main class="main-stage">
-      <!-- ① 2Dフィールドマップ探索モード -->
-      <section class="tab-panel active" id="panel-map" role="tabpanel" aria-labelledby="tab-btn-map">
-        <div class="map-toolbar">
-          <div class="map-toolbar-left">
-            <span class="toolbar-hint">👆 モンスター（町の悩み）をタップしてみよう！</span>
-          </div>
-          <div class="map-toolbar-right">
-            <label class="policy-preview-toggle">
-              <input type="checkbox" id="show-all-policies-toggle" checked />
-              <span>💬 マップ上に候補者の「政策」吹き出しも表示</span>
-            </label>
-          </div>
+  <main id="main">
+    <!-- ================= まち ================= -->
+    <section id="view-town" class="view is-active" aria-label="まち">
+      <div id="town-start" class="wrap">
+        <div class="hero">
+          <p class="hero-kicker">徳島市 × オープンデータ × 2024年市長選挙</p>
+          <h1 class="hero-title">あなたの町の<br><span class="hl">悩みモンスター</span>を<br>見つけよう</h1>
+          <p class="hero-lead">町の困りごとを、国や市が公開しているデータでしらべて「モンスター」にしました。そのモンスターを、選挙の候補者はたおそうとしていたかな？</p>
         </div>
 
-        <div class="world-map-frame">
-          <div class="world-map-viewport" id="world-map-viewport">
-            <!-- スライド5枚目の世界観を再現したドット絵風2DワールドSVG背景 -->
-            <svg
-              viewBox="0 0 960 560"
-              preserveAspectRatio="xMidYMid slice"
-              shape-rendering="crispEdges"
-              class="world-bg-svg"
-              aria-hidden="true"
-            >
-              <!-- 空のグラデーションレイヤー -->
-              <rect x="0" y="0" width="960" height="80" fill="#38bdf8" />
-              <rect x="0" y="65" width="960" height="30" fill="#7dd3fc" />
-              <rect x="0" y="90" width="960" height="25" fill="#bae6fd" />
+        <ol class="steps" aria-label="あそびかた">
+          <li><span class="step-no">1</span><span>町をえらぶ</span></li>
+          <li><span class="step-no">2</span><span>モンスターを見る</span></li>
+          <li><span class="step-no">3</span><span>公約とくらべる</span></li>
+        </ol>
 
-              <!-- ドット雲 -->
-              <g fill="#ffffff" opacity="0.92">
-                <rect x="190" y="26" width="52" height="18" />
-                <rect x="202" y="18" width="30" height="10" />
-                <rect x="615" y="22" width="44" height="16" />
-                <rect x="625" y="14" width="24" height="10" />
-                <rect x="700" y="30" width="56" height="18" />
-                <rect x="714" y="20" width="28" height="12" />
-              </g>
-
-              <!-- 遠景の山並みと草原ベース -->
-              <rect x="0" y="110" width="960" height="450" fill="#52b74a" />
-              <rect x="0" y="110" width="960" height="75" fill="#3d9942" />
-
-              <!-- 遠景の丘 -->
-              <g fill="#2d7a36">
-                <rect x="40" y="92" width="120" height="24" />
-                <rect x="60" y="80" width="80" height="14" />
-                <rect x="280" y="90" width="150" height="26" />
-                <rect x="310" y="78" width="90" height="14" />
-                <rect x="740" y="92" width="160" height="24" />
-                <rect x="770" y="80" width="100" height="14" />
-              </g>
-
-              <!-- 中央奥の市役所・シンボルタワー（スライド5枚目の中央奥の建物） -->
-              <g>
-                <rect x="445" y="72" width="76" height="90" fill="#e2e8f0" />
-                <rect x="455" y="56" width="56" height="18" fill="#cbd5e1" />
-                <rect x="462" y="48" width="42" height="10" fill="#2e7d32" />
-                <!-- 建物の窓格子 -->
-                <rect x="455" y="84" width="10" height="10" fill="#1e293b" />
-                <rect x="470" y="84" width="10" height="10" fill="#1e293b" />
-                <rect x="455" y="100" width="10" height="10" fill="#1e293b" />
-                <rect x="470" y="100" width="10" height="10" fill="#1e293b" />
-                <rect x="492" y="84" width="10" height="10" fill="#1e293b" />
-                <rect x="492" y="100" width="10" height="10" fill="#1e293b" />
-              </g>
-
-              <!-- 街を繋ぐ道（砂利・石畳ロード） -->
-              <g fill="#dfd3a6">
-                <!-- 中央縦メインストリート -->
-                <rect x="458" y="162" width="50" height="398" />
-                <!-- 北西の学園・バス通り -->
-                <rect x="170" y="215" width="310" height="38" />
-                <rect x="195" y="215" width="42" height="205" />
-                <!-- 中央住宅街の横道 -->
-                <rect x="220" y="320" width="380" height="36" />
-                <!-- 東の森への通学路 -->
-                <rect x="508" y="195" width="290" height="34" />
-                <rect x="570" y="195" width="36" height="161" />
-              </g>
-
-              <!-- 南を流れる川と港湾（スライド5枚目下部の川・砂浜・橋） -->
-              <g>
-                <!-- 砂浜の縁取り -->
-                <rect x="160" y="388" width="160" height="150" fill="#f3e39c" />
-                <rect x="300" y="432" width="158" height="128" fill="#f3e39c" />
-                <!-- 水面 -->
-                <rect x="140" y="398" width="160" height="162" fill="#3da5d9" />
-                <rect x="290" y="444" width="670" height="116" fill="#3da5d9" />
-                <rect x="705" y="370" width="255" height="90" fill="#3da5d9" />
-                <!-- 水面のきらめきドット -->
-                <g fill="#7dd3fc">
-                  <rect x="180" y="430" width="16" height="4" />
-                  <rect x="350" y="475" width="22" height="4" />
-                  <rect x="560" y="490" width="20" height="4" />
-                  <rect x="810" y="420" width="24" height="4" />
-                  <rect x="850" y="510" width="20" height="4" />
-                </g>
-                <!-- 中央の石橋 -->
-                <rect x="456" y="438" width="54" height="84" fill="#cbd5e1" />
-                <rect x="452" y="438" width="6" height="84" fill="#94a3b8" />
-                <rect x="508" y="438" width="6" height="84" fill="#94a3b8" />
-                <!-- 川の中州の緑地 -->
-                <rect x="522" y="482" width="190" height="78" fill="#7c5e3c" />
-                <rect x="530" y="486" width="174" height="68" fill="#469d43" />
-              </g>
-
-              <!-- 左下の桟橋と白い船2隻（スライド5枚目左下） -->
-              <g>
-                <rect x="148" y="386" width="136" height="18" fill="#9c6b3b" />
-                <rect x="165" y="404" width="10" height="16" fill="#784f2a" />
-                <rect x="255" y="404" width="10" height="16" fill="#784f2a" />
-                <!-- 小舟1 -->
-                <rect x="158" y="434" width="38" height="12" fill="#b47b48" />
-                <rect x="168" y="414" width="22" height="18" fill="#f8fafc" />
-                <!-- 小舟2 -->
-                <rect x="228" y="434" width="38" height="12" fill="#b47b48" />
-                <rect x="238" y="414" width="22" height="18" fill="#f8fafc" />
-              </g>
-
-              <!-- 中央広場横の白い石造りの建物（学校・公共施設候補地） -->
-              <g>
-                <rect x="382" y="210" width="58" height="54" fill="#e2e8f0" />
-                <rect x="382" y="204" width="58" height="10" fill="#94a3b8" />
-                <rect x="405" y="232" width="12" height="14" fill="#1e293b" />
-              </g>
-
-              <!-- 白壁の住宅群（スライド5枚目中央の窓付きハウス） -->
-              <g>
-                <!-- 家1 -->
-                <polygon points="365,295 390,275 415,295" fill="#9c6b3b" />
-                <rect x="370" y="295" width="40" height="28" fill="#f1f5f9" />
-                <rect x="376" y="302" width="10" height="10" fill="#64748b" />
-                <rect x="394" y="302" width="10" height="10" fill="#64748b" />
-                <!-- 家2 -->
-                <polygon points="415,295 440,275 465,295" fill="#9c6b3b" />
-                <rect x="420" y="295" width="40" height="28" fill="#f1f5f9" />
-                <rect x="426" y="302" width="10" height="10" fill="#64748b" />
-                <rect x="444" y="302" width="10" height="10" fill="#64748b" />
-                <!-- 茶色い小屋群 -->
-                <polygon points="305,375 330,354 355,375" fill="#85582e" />
-                <rect x="310" y="375" width="40" height="26" fill="#a67442" />
-                <rect x="325" y="385" width="10" height="16" fill="#4a3219" />
-
-                <polygon points="358,375 383,354 408,375" fill="#85582e" />
-                <rect x="363" y="375" width="40" height="26" fill="#a67442" />
-                <rect x="378" y="385" width="10" height="16" fill="#4a3219" />
-
-                <polygon points="411,375 436,354 461,375" fill="#85582e" />
-                <rect x="416" y="375" width="40" height="26" fill="#a67442" />
-                <rect x="431" y="385" width="10" height="16" fill="#4a3219" />
-              </g>
-
-              <!-- 右下の牧場アルパカ＆風車水車（スライド5枚目右下） -->
-              <g>
-                <!-- アルパカ2頭 -->
-                <rect x="572" y="395" width="22" height="14" fill="#c28552" />
-                <rect x="588" y="378" width="8" height="20" fill="#c28552" />
-                <rect x="590" y="376" width="10" height="7" fill="#c28552" />
-                <rect x="574" y="409" width="4" height="10" fill="#9c6639" />
-                <rect x="588" y="409" width="4" height="10" fill="#9c6639" />
-
-                <rect x="616" y="402" width="18" height="11" fill="#c28552" />
-                <rect x="628" y="388" width="7" height="16" fill="#c28552" />
-                <rect x="630" y="386" width="9" height="6" fill="#c28552" />
-                <rect x="618" y="413" width="3" height="8" fill="#9c6639" />
-                <rect x="629" y="413" width="3" height="8" fill="#9c6639" />
-
-                <!-- 風車小屋1 -->
-                <rect x="665" y="382" width="28" height="36" fill="#8d6239" />
-                <polygon points="652,374 679,398 658,404" fill="#e2e8f0" />
-                <polygon points="706,374 679,398 700,404" fill="#e2e8f0" />
-                <polygon points="658,422 679,398 652,416" fill="#cbd5e1" />
-                <polygon points="700,422 679,398 706,416" fill="#cbd5e1" />
-
-                <!-- 風車小屋2（橋の左下） -->
-                <rect x="415" y="492" width="28" height="38" fill="#8d6239" />
-                <polygon points="402,484 429,508 408,514" fill="#e2e8f0" />
-                <polygon points="456,484 429,508 450,514" fill="#e2e8f0" />
-                <polygon points="408,532 429,508 402,526" fill="#cbd5e1" />
-                <polygon points="450,532 429,508 456,526" fill="#cbd5e1" />
-              </g>
-
-              <!-- 丸いドット樹木群（マップ全体にリズムよく配置） -->
-              <g>
-                <!-- 左上の森 -->
-                <g transform="translate(80, 145)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(125, 150)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(85, 255)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(135, 280)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <!-- 中央北の並木 -->
-                <g transform="translate(300, 148)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
-                </g>
-                <g transform="translate(350, 148)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
-                </g>
-                <!-- 右側エリアの森 -->
-                <g transform="translate(620, 140)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(670, 142)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(835, 148)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="18" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="11" fill="#52b74a" />
-                </g>
-                <g transform="translate(625, 258)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
-                </g>
-                <g transform="translate(855, 265)">
-                  <rect x="14" y="28" width="10" height="12" fill="#7c4d25" />
-                  <circle cx="19" cy="18" r="17" fill="#2e8537" />
-                  <circle cx="15" cy="14" r="10" fill="#52b74a" />
-                </g>
-              </g>
-            </svg>
-
-            <!-- プレイヤー冒険者キャラ（クリックした悩みへ移動する） -->
-            <div class="map-hero" id="map-hero" style="left: 34%; top: 53%;" aria-hidden="true">
-              <div class="hero-sprite" id="map-hero-sprite"></div>
-              <span class="hero-tag">あなた</span>
-            </div>
-
-            <!-- モンスター（住民の悩み）＆解決後オブジェクト描画レイヤー -->
-            <div class="map-entities-layer" id="map-entities-layer"></div>
+        <div class="picker card">
+          <label for="town-input" class="picker-label">あなたの町は？</label>
+          <div class="search">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input id="town-input" type="search" inputmode="search" autocomplete="off" placeholder="町の名前（例：川内町、一番町）" aria-describedby="town-hint" aria-controls="town-suggest">
           </div>
-        </div>
-
-        <!-- マップ下部の冒険ログバー -->
-        <div class="map-adventure-log">
-          <span class="log-cursor">▶</span>
-          <span id="adventure-log-text">町に6ぴきの「悩みモンスター」があらわれた！気になる吹き出しをタップして、たおせる候補者をさがそう。</span>
-        </div>
-      </section>
-
-      <!-- ② クエストボード（悩み逆引きリスト）モード -->
-      <section class="tab-panel" id="panel-quests" role="tabpanel" aria-labelledby="tab-btn-quests" hidden>
-        <div class="quest-board-header">
-          <div class="quest-header-copy">
-            <h2>📜 街の困りごとクエストボード（悩み逆引き検索）</h2>
-            <p>政策の専門用語ではなく、<strong>「いま困っていること」</strong>から誰がどう解決してくれるかを逆引きできます。</p>
+          <ul id="town-suggest" class="suggest no-furi" role="listbox" hidden></ul>
+          <p id="town-hint" class="hint">名前や住所は入れません。町の名前だけでOK。</p>
+          <div class="picker-actions">
+            <button type="button" class="btn btn-outline" id="pick-map-btn">🗺️ 地図でえらぶ</button>
+            <button type="button" class="btn btn-outline" id="pick-geo-btn">📍 いまいる場所</button>
           </div>
-          <div class="quest-search-box">
-            <input
-              type="search"
-              id="quest-search-input"
-              class="rpg-input"
-              placeholder="🔍 悩みキーワード検索（例：バス、図書館、夜道、奨学金、保育園、病院…）"
-              aria-label="悩みキーワード検索"
-            />
-          </div>
+          <p class="sample">ためしに：<span id="sample-towns" class="no-furi"></span></p>
         </div>
 
-        <div class="quest-filter-row">
-          <div class="category-chips" id="category-chips" role="group" aria-label="悩みカテゴリ絞り込み"></div>
-          <div class="status-filter-group">
-            <select id="quest-status-filter" class="rpg-select" aria-label="解決状態で絞り込み">
-              <option value="all">すべての悩み（6件）</option>
-              <option value="unsolved">👾 未解決の悩みのみ</option>
-              <option value="solved">✨ 解決済みの悩みのみ</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="quest-cards-grid" id="quest-cards-grid"></div>
-      </section>
-
-      <!-- ④ データで見る街（オープンデータ） -->
-      <section class="tab-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
-        <div class="data-head">
-          <h2 id="data-title">📊 データで見る街の悩み</h2>
-          <p class="data-lead">町ごとに、国や市が公開しているデータ（オープンデータ）で「困り度」を計算しました。赤い町ほど、そのモンスターが強い町です。</p>
-          <div class="category-chips" id="data-issue-chips" role="group" aria-label="表示する悩み"></div>
-        </div>
-        <div class="data-body">
-          <div class="data-map-wrap">
-            <canvas id="data-map-canvas" width="720" height="720" aria-label="地区ごとの困り度マップ"></canvas>
-            <div class="data-legend">
-              <span>困り度</span>
-              <i style="background:#22c55e"></i>★1
-              <i style="background:#a3e635"></i>★2
-              <i style="background:#facc15"></i>★3
-              <i style="background:#fb923c"></i>★4
-              <i style="background:#ef4444"></i>★5
-              <span class="data-legend-me">◎ あなたの町</span>
-            </div>
-          </div>
-          <div class="data-side">
-            <div class="data-summary" id="data-summary"></div>
-            <h3 class="data-sub">モンスターがいちばん強い町 TOP10（100人以上が住む町）</h3>
-            <ol class="data-ranking" id="data-ranking"></ol>
-            <div class="data-sources" id="data-sources"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ③ 候補者図鑑＆マイパーティモード -->
-      <section class="tab-panel" id="panel-party" role="tabpanel" aria-labelledby="tab-btn-party" hidden>
-        <div class="party-summary-banner">
-          <div class="party-summary-text">
-            <h2>🛡️ 頼れる候補者図鑑 ＆ あなたの応援マイパーティ</h2>
-            <p>
-              自分の悩みを解決してくれそうな候補者を<strong>「⭐ マイパーティ（比較リスト）」</strong>に登録したり、誰が一番自分の困りごとを解決できるか見比べることができます。
-            </p>
-          </div>
-          <button type="button" class="rpg-btn btn-accent" id="open-diagnosis-from-party-btn">
-            🧭 悩みから相性No.1の候補者を診断する
-          </button>
-        </div>
-
-        <!-- マイパーティ（ブックマーク中）表示枠 -->
-        <div class="my-party-box" id="my-party-box"></div>
-
-        <!-- 全候補者カード一覧 -->
-        <div class="politicians-grid" id="politicians-grid"></div>
-      </section>
-    </main>
-  </div>
-
-  <!-- ==================== モーダル①：課題解決（エンカウント）画面 ==================== -->
-  <div class="rpg-modal-backdrop" id="encounter-modal" hidden>
-    <div class="rpg-modal-window encounter-window" role="dialog" aria-modal="true" aria-labelledby="encounter-issue-title">
-      <div class="modal-top-bar">
-        <div class="modal-badges">
-          <span class="badge-category" id="modal-issue-category">移動・交通</span>
-          <span class="badge-area no-furi" id="modal-issue-area">学園エリア</span>
-          <span class="badge-urgency" id="modal-issue-urgency">困り度 ★★★★☆</span>
-        </div>
-        <button type="button" class="modal-close-btn" id="close-encounter-btn" aria-label="閉じる">✕ とじる</button>
+        <div class="intro-stats" id="intro-stats"></div>
       </div>
 
-      <!-- バトル（悩み vs 候補者）ステージ -->
-      <div class="battle-stage" id="battle-stage">
-        <!-- 左側：住民の悩みモンスター -->
-        <div class="battle-side monster-side" id="battle-monster-box">
-          <div class="monster-header-row">
-            <span class="monster-lv-tag" id="modal-monster-name">バス待ちスライム Lv.12</span>
-            <span class="monster-status-pill" id="modal-monster-status">出現中</span>
+      <div id="town-main" class="wrap" hidden>
+        <div class="town-head card">
+          <div class="town-head-row">
+            <div>
+              <p class="town-kicker">あなたの町</p>
+              <h2 id="town-name" class="town-name no-furi"></h2>
+            </div>
+            <button type="button" class="btn btn-small btn-ghost" id="town-change">町をかえる</button>
           </div>
-          <div class="monster-hp-bar">
-            <div class="monster-hp-fill" id="modal-monster-hp"></div>
-          </div>
-          <div class="battle-sprite-wrap">
-            <div class="monster-battle-sprite" id="modal-monster-sprite"></div>
-            <div class="skill-effect-burst" id="skill-effect-burst" hidden>✨ 解決!! ✨</div>
-          </div>
-          <h3 class="encounter-issue-title" id="encounter-issue-title">学校に行くバスが少ない</h3>
-          <blockquote class="resident-voice-box" id="modal-resident-voice"></blockquote>
-          <div class="evidence-box voices-box" id="modal-voices" hidden></div>
-          <div class="evidence-box" id="modal-evidence" hidden></div>
+          <div id="town-chips" class="chips"></div>
         </div>
 
-        <!-- 中央VSマーク -->
-        <div class="battle-vs-divider" aria-hidden="true">
-          <span class="vs-icon">⚔️</span>
-          <span class="vs-label">逆引き解決</span>
-        </div>
+        <h3 class="section-title"><span class="section-icon" aria-hidden="true">👾</span>この町の悩みモンスター</h3>
+        <p class="section-lead">データで強さが決まります。タップすると、くわしいデータと公約が見られるよ。</p>
+        <div id="area-monsters" class="monster-list"></div>
 
-        <!-- 右側：解決してくれる候補者の選択＆プロフィール -->
-        <div class="battle-side hero-side">
-          <div class="solver-selector-label">
-            👇 この悩みを解決できる政治家（クリックで比較）
-          </div>
-          <div class="solver-tabs" id="modal-solver-tabs" role="tablist"></div>
+        <h3 class="section-title"><span class="section-icon" aria-hidden="true">🏰</span>徳島市ぜんたいのボス</h3>
+        <p class="section-lead">町に関係なく、市ぜんたいで話題になった悩みです。</p>
+        <div id="city-monsters" class="monster-list"></div>
 
-          <div class="selected-politician-card" id="modal-politician-card">
-            <div class="pol-card-left">
-              <div class="pol-avatar-frame" id="modal-pol-avatar"></div>
-            </div>
-            <div class="pol-card-right">
-              <div class="pol-class-tag" id="modal-pol-class"></div>
-              <div class="pol-name-row">
-                <h4 class="pol-name" id="modal-pol-name">田中 候補</h4>
-                <button type="button" class="rpg-btn btn-small" id="modal-party-toggle-btn">
-                  ⭐ パーティに加える
-                </button>
-              </div>
-              <p class="pol-catch" id="modal-pol-catch"></p>
-            </div>
+        <div class="next-box">
+          <div class="next-box-inner">
+            <p class="next-count"><strong id="picked-count">0</strong> こ「たおしたい」にえらんだよ</p>
+            <button type="button" class="btn btn-primary" id="go-result">まとめを見る →</button>
           </div>
         </div>
       </div>
 
-      <!-- 政策スキル＆当選後メリット詳細ウィンドウ -->
-      <div class="solution-detail-panel">
-        <div class="skill-banner">
-          <span class="skill-tag">発動スキル（政策）</span>
-          <h4 class="skill-title" id="modal-skill-title">コミュニティバス通学便・倍増計画</h4>
-          <span class="skill-cost" id="modal-skill-cost"></span>
+      <div id="town-result" class="wrap" hidden>
+        <button type="button" class="back-link" id="result-back">← モンスターにもどる</button>
+        <h2 class="page-title">まとめ</h2>
+        <div id="result-body"></div>
+      </div>
+    </section>
+
+    <!-- ================= データ ================= -->
+    <section id="view-map" class="view" aria-label="データマップ">
+      <div class="wrap">
+        <h2 class="page-title">データで見る徳島市</h2>
+        <p class="section-lead">色がこいところほど、その悩みが大きい町です。町をタップしてみよう。</p>
+        <div id="map-chips" class="seg" role="tablist" aria-label="しらべる悩み"></div>
+      </div>
+      <div class="map-box">
+        <div id="data-map" class="data-map" aria-label="徳島市の地図"></div>
+        <div class="map-legend" id="map-legend"></div>
+      </div>
+      <div class="wrap">
+        <div id="map-stats" class="stat-grid"></div>
+        <h3 class="section-title">この悩みが大きい町 トップ10</h3>
+        <ol id="map-ranking" class="ranking"></ol>
+        <p class="source" id="map-source"></p>
+      </div>
+    </section>
+
+    <!-- ================= せんきょ ================= -->
+    <section id="view-election" class="view" aria-label="せんきょ">
+      <div class="wrap" id="election-body"></div>
+    </section>
+
+    <!-- ================= つかいかた ================= -->
+    <section id="view-guide" class="view" aria-label="つかいかた">
+      <div class="wrap guide">
+        <h2 class="page-title">つかいかた</h2>
+
+        <div class="card">
+          <h3>このアプリについて</h3>
+          <p>「せんきょのちから」は、自分の町の困りごとを<strong>オープンデータ</strong>で見える化し、<strong>実際にあった選挙の公約</strong>とくらべることで、「選挙は自分の生活とつながっている」と感じてもらうための教材です。小学校高学年から大人まで、同じ画面で使えます。</p>
+          <ul class="dot-list">
+            <li>特定の候補者や政党を応援するものではありません。</li>
+            <li>名前や住所など、個人の情報は入れません（町の名前だけ）。</li>
+            <li>えらんだ悩みは、この端末の中だけに保存されます。</li>
+          </ul>
         </div>
-        <p class="easy-box" id="modal-easy"></p>
 
-        <div class="solution-columns">
-          <div class="solution-box how-box">
-            <h5>🛠️ くわしいやり方（お金をどこから出すか・いつまでに）</h5>
-            <p class="how-text" id="modal-how-to-solve"></p>
-            <div class="realize-note" id="modal-how-realized"></div>
-          </div>
+        <div class="card">
+          <h3>授業での使い方（45分の例）</h3>
+          <ol class="flow">
+            <li><span class="flow-time">5分</span><div><strong>導入</strong>：「徳島市長選挙で、20代前半の投票率はどれくらい？」とクイズ。（答え：2020年は約2割）</div></li>
+            <li><span class="flow-time">10分</span><div><strong>自分の町を調べる</strong>：一人1台の端末で自分の町をえらび、モンスターを見る。</div></li>
+            <li><span class="flow-time">10分</span><div><strong>たおしたい悩みをえらぶ</strong>：家族の話を思い出しながら。友だちとくらべる。</div></li>
+            <li><span class="flow-time">15分</span><div><strong>公約とくらべる</strong>：まとめ画面で、どの候補がどの悩みにこたえていたか、<strong>だれもふれていない悩み</strong>は何かを話し合う。</div></li>
+            <li><span class="flow-time">5分</span><div><strong>ふりかえり</strong>：「次の選挙で候補者に聞きたいこと」を1つ書く。</div></li>
+          </ol>
+          <p class="hint">ねらい：「どの候補が正しいか」ではなく、「公約を自分の生活とつなげて読む力」をそだてること。</p>
+        </div>
 
-          <div class="solution-box benefit-box">
-            <h5>🎁 この人が当選したら、あなたにどんなメリットがある？</h5>
-            <div class="before-after-stack">
-              <div class="ba-item ba-before">
-                <span class="ba-badge">😰 いまの悩み (Before)</span>
-                <p id="modal-before-pain"></p>
-              </div>
-              <div class="ba-arrow" aria-hidden="true">▼ 当選して政策が実現すると… ▼</div>
-              <div class="ba-item ba-after">
-                <span class="ba-badge">✨ あなたのメリット (After)</span>
-                <p id="modal-user-benefit"></p>
-              </div>
-            </div>
-          </div>
+        <div class="card">
+          <h3>使っているオープンデータ</h3>
+          <ul id="guide-sources" class="source-list"></ul>
+        </div>
+
+        <div class="card">
+          <h3>データの注意点</h3>
+          <ul class="dot-list">
+            <li>バスの便数は、時刻表のオープンデータ（GTFS）がある路線だけです。JRの列車やタクシーは入っていません。</li>
+            <li>距離は、地区の中の何か所かから施設までの<strong>直線距離</strong>の平均です。実際に歩く道のりはもっと長くなります。</li>
+            <li>避難所は2012年、津波浸水想定は2016年のデータです。最新の情報は市や県のホームページで確認してください。</li>
+            <li>公約は、選挙公報の見出しの要約と報道から作っています。くわしい中身は選挙公報や候補者の発信で確かめてください。</li>
+            <li>モンスターの強さ（★）は、徳島市の中でくらべた順位です。</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>作品について</h3>
+          <p>アーバンデータチャレンジ2026 応募作品。コードは <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> で公開しています。データの作り方（再現手順）は <code>tools/build_tokushima.sh</code> にあります。</p>
+          <p>地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院タイル</a>／<a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></p>
+          <button type="button" class="btn btn-ghost btn-small" id="reset-btn">保存した内容を消す</button>
         </div>
       </div>
+    </section>
+  </main>
 
-      <!-- アクションコマンドフッター -->
-      <div class="modal-action-footer">
-        <button type="button" class="rpg-btn btn-CommandPrimary" id="execute-policy-btn">
-          ⚡ この候補者の政策スキルで悩みを解決する！（街の変化を見る）
-        </button>
-        <button type="button" class="rpg-btn btn-ghost" id="undo-solve-btn" hidden>
-          ↩️ この解決をやめる（MPをもどす）
-        </button>
-        <button type="button" class="rpg-btn btn-ghost" id="close-encounter-footer-btn">
-          もどる
-        </button>
-      </div>
+  <nav class="tabbar" aria-label="メニュー">
+    <button type="button" class="tab is-active" data-go="town"><span class="tab-icon" aria-hidden="true">🏠</span><span>まち</span></button>
+    <button type="button" class="tab" data-go="map"><span class="tab-icon" aria-hidden="true">🗺️</span><span>データ</span></button>
+    <button type="button" class="tab" data-go="election"><span class="tab-icon" aria-hidden="true">🗳️</span><span>せんきょ</span></button>
+    <button type="button" class="tab" data-go="guide"><span class="tab-icon" aria-hidden="true">📖</span><span>つかいかた</span></button>
+  </nav>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button type="button" class="sheet-close" data-close aria-label="とじる">✕</button>
+      <div id="sheet-body" class="sheet-body"></div>
     </div>
   </div>
 
-  <!-- ==================== モーダル②：30秒！自分の悩み逆引き診断 ==================== -->
-  <div class="rpg-modal-backdrop" id="diagnosis-modal" hidden>
-    <div class="rpg-modal-window diagnosis-window" role="dialog" aria-modal="true" aria-labelledby="diagnosis-title">
-      <div class="modal-top-bar">
-        <h3 id="diagnosis-title" class="diagnosis-heading">🧭 あなたの悩みから政治家を逆引き診断</h3>
-        <button type="button" class="modal-close-btn" id="close-diagnosis-btn" aria-label="閉じる">✕ とじる</button>
-      </div>
-
-      <div class="diagnosis-body">
-        <p class="diagnosis-lead">
-          日常の中で<strong>「これ困っているな」「解決してほしいな」</strong>と思うクエストをいくつでも選んでください。あなたの生活に一番メリットをもたらす候補者をマッチングします！
-        </p>
-
-        <div class="diagnosis-checklist" id="diagnosis-checklist"></div>
-
-        <div class="diagnosis-actions">
-          <button type="button" class="rpg-btn btn-CommandPrimary" id="run-diagnosis-btn">
-            🔮 選んだ悩みを解決してくれる候補者を見る！
-          </button>
-        </div>
-
-        <!-- 診断結果表示エリア -->
-        <div class="diagnosis-results" id="diagnosis-results" hidden></div>
-      </div>
+  <div id="pickmap" class="pickmap" hidden>
+    <div class="pickmap-bar">
+      <strong>地図をタップして町をえらんでね</strong>
+      <button type="button" class="btn btn-small btn-ghost" id="pickmap-close">やめる</button>
     </div>
+    <div id="pick-map" class="pick-map"></div>
   </div>
 
-  <!-- 家族・友だちの悩みを追加 -->
-  <div class="rpg-modal-backdrop" id="voice-modal" hidden>
-    <div class="rpg-modal-window voice-window" role="dialog" aria-modal="true" aria-labelledby="voice-title">
-      <div class="modal-top-bar">
-        <h3 id="voice-title" class="diagnosis-heading">👪 なかまの<ruby>悩<rt>なや</rt></ruby>みを<ruby>持<rt>も</rt></ruby>ち<ruby>帰<rt>かえ</rt></ruby>ろう</h3>
-        <button type="button" class="modal-close-btn" id="close-voice-btn" aria-label="閉じる">✕ とじる</button>
-      </div>
-      <p class="voice-lead">おうちの<ruby>人<rt>ひと</rt></ruby>や<ruby>友<rt>とも</rt></ruby>だちに「<ruby>町<rt>まち</rt></ruby>でこまっていることある？」と<ruby>聞<rt>き</rt></ruby>いてみよう。<ruby>聞<rt>き</rt></ruby>いた<ruby>悩<rt>なや</rt></ruby>みは、モンスターの「なかまの<ruby>声<rt>こえ</rt></ruby>」になるよ。</p>
-      <div class="voice-step">
-        <div class="voice-q">① だれに<ruby>聞<rt>き</rt></ruby>いた？</div>
-        <div class="voice-chips" id="voice-who"></div>
-      </div>
-      <div class="voice-step">
-        <div class="voice-q">② どのモンスターに<ruby>近<rt>ちか</rt></ruby>い？</div>
-        <div class="voice-chips" id="voice-issue"></div>
-      </div>
-      <div class="voice-step">
-        <div class="voice-q">③ ひとことメモ（なくてもOK）</div>
-        <input type="text" id="voice-text" class="rpg-select voice-text" maxlength="60" placeholder="れい：夜、駅からの道がくらくてこわい" />
-        <div class="voice-warn">※ 人の<ruby>名前<rt>なまえ</rt></ruby>や<ruby>住所<rt>じゅうしょ</rt></ruby>は<ruby>書<rt>か</rt></ruby>かないでね（この<ruby>端末<rt>たんまつ</rt></ruby>の<ruby>中<rt>なか</rt></ruby>だけに<ruby>保存<rt>ほぞん</rt></ruby>されます）</div>
-      </div>
-      <div class="area-pick-actions">
-        <button type="button" class="rpg-btn btn-accent" id="voice-save-btn">なかまの<ruby>声<rt>こえ</rt></ruby>を<ruby>追加<rt>ついか</rt></ruby>する</button>
-      </div>
-      <div class="voice-list" id="voice-list"></div>
-    </div>
-  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <!-- 地図で町をえらぶ -->
-  <div class="rpg-modal-backdrop" id="area-map-modal" hidden>
-    <div class="rpg-modal-window area-map-window" role="dialog" aria-modal="true" aria-labelledby="area-map-title">
-      <div class="modal-top-bar">
-        <h3 id="area-map-title" class="diagnosis-heading">🗺️ <ruby>地図<rt>ちず</rt></ruby>で、<ruby>自分<rt>じぶん</rt></ruby>の<ruby>家<rt>いえ</rt></ruby>の<ruby>近<rt>ちか</rt></ruby>くをタップしよう</h3>
-        <button type="button" class="modal-close-btn" id="close-area-map-btn" aria-label="閉じる">✕ とじる</button>
-      </div>
-      <p class="area-map-note">
-        <ruby>家<rt>いえ</rt></ruby>そのものではなく、<ruby>町<rt>まち</rt></ruby>（○○<ruby>一丁目<rt>いっちょうめ</rt></ruby>くらい）だけを<ruby>使<rt>つか</rt></ruby>います。<ruby>名前<rt>なまえ</rt></ruby>や<ruby>住所<rt>じゅうしょ</rt></ruby>は<ruby>保存<rt>ほぞん</rt></ruby>しません。
-      </p>
-      <div id="area-pick-map" class="area-pick-map" role="application" aria-label="町をえらぶ地図"></div>
-      <div class="area-pick-result no-furi" id="area-pick-result">まだ えらんでいません</div>
-      <div class="area-pick-actions">
-        <button type="button" class="rpg-btn btn-accent" id="area-pick-ok-btn" disabled>この<ruby>町<rt>まち</rt></ruby>にする</button>
-      </div>
-      <p class="area-map-credit">地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a></p>
-    </div>
-  </div>
-
-  <!-- トースト通知（レベルアップ・パーティ追加演出） -->
-  <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
-
-  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="sprites.js"></script>
   <script src="data.js"></script>
-  <!-- tools/build_opendata.py で作る地区データ（無くても動く） -->
   <script src="opendata.js"></script>
   <script src="app.js"></script>
   <script src="furigana.js"></script>
