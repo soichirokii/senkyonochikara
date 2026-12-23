@@ -239,3 +239,20 @@ details.why p { margin: 6px 0 0; line-height: 1.6; }
 .vote-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .vote-opt { flex: 1 1 30%; min-height: 48px; font: inherit; font-weight: 900; border: 3px solid var(--c); color: var(--c); background: #fff; border-radius: 12px; cursor: pointer; }
 .vote-opt[aria-pressed="true"] { background: var(--c); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+
+/* PC：右に説明を出す（スマホ・タブレットでは出さない） */
+.side { display: none; }
+@media (min-width: 1000px) {
+  .stage { display: flex; justify-content: center; align-items: flex-start; gap: 32px; padding: 16px 24px 0; }
+  .stage .app { margin: 0; flex: 0 0 440px; max-width: 440px; background: var(--bg); border: 3px solid var(--line); border-radius: 24px; box-shadow: 0 6px 0 var(--line); min-height: calc(100dvh - 100px); overflow: hidden; }
+  .side { display: flex; flex-direction: column; gap: 16px; flex: 0 1 440px; position: sticky; top: 72px; }
+  .side-win { background: #fff; border: 3px solid var(--line); border-radius: 16px; box-shadow: 0 4px 0 var(--line); padding: 18px 20px; }
+  .side-win p { margin: 8px 0 0; line-height: 1.75; }
+  .side-kicker { font-size: 12px; font-weight: 700; color: var(--mut); }
+  .side-title { font-size: 22px; line-height: 1.4; margin: 6px 0 0; }
+  .side-steps { margin: 12px 0 0; padding-left: 1.4em; line-height: 1.9; }
+  .side-tip { font-size: 13px; background: var(--ys); border-radius: 8px; padding: 6px 10px; }
+  .side-label { font-weight: 900; }
+  .side-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .side-links .bar-btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+}

@@ -24,9 +24,38 @@
     </div>
   </header>
 
+  <div class="stage">
   <main id="app" class="app" aria-live="polite">
     <p class="loading">読みこみ中…</p>
   </main>
+
+  <!-- PCで開いたときだけ出す説明（スマホでは出さない） -->
+  <aside class="side" aria-label="このアプリについて">
+    <div class="side-win">
+      <div class="side-kicker">アーバンデータチャレンジ2026 ／ 教育・政治</div>
+      <h2 class="side-title">困りごとから、<br>候補者の公約を知るRPG</h2>
+      <p>公約のまとめは、候補者ごとの難しい言葉の一覧になりがちです。このアプリは逆に、<b>自分の町の困りごと</b>から公約を引きます。中高生が1人で、5〜10分で遊べます。</p>
+      <ol class="side-steps">
+        <li><b>町を選ぶ</b>　町名か地図で。個人情報は入れない</li>
+        <li><b>町を歩く</b>　悩みの強さはオープンデータで決まる</li>
+        <li><b>公約の技で戦う</b>　どの技が効くかは自分で選ぶ</li>
+        <li><b>空白に気づく</b>　だれの公約にもない悩みが見える</li>
+        <li><b>答え合わせ</b>　実際の結果、年代別投票率、選挙の後</li>
+      </ol>
+      <p class="side-tip">はじめての方は「ためしに：川内町平石住吉」がおすすめです。</p>
+    </div>
+    <div class="side-win">
+      <div class="side-label">使っているオープンデータ</div>
+      <p class="small">e-Stat 国勢調査2020 小地域／GTFS（バス）／国土数値情報（津波浸水想定・学校・医療機関・福祉施設・避難施設）／徳島市の選挙結果・議案</p>
+      <div class="side-links">
+        <button type="button" class="bar-btn" data-nav="data">町ごとのデータ地図</button>
+        <a class="bar-btn" href="https://github.com/soichirokii/senkyonochikara/tree/main/opendata" target="_blank" rel="noopener">作ったデータ（CSV）</a>
+        <a class="bar-btn" href="teacher.html" target="_blank" rel="noopener">授業での使い方</a>
+        <a class="bar-btn" href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">ほかの町で作る</a>
+      </div>
+    </div>
+  </aside>
+  </div>
 
   <!-- 地図で町を選ぶ -->
   <div id="pickmap" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="pickmap-title">
