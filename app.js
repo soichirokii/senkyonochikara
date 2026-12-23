@@ -379,7 +379,7 @@
     const nextLabel = i === mons.length - 1 ? "結果を見る" : "次のバトルへ";
     if (!EL) {
       return `${foeHtml(m, i, mons.length)}
-      <div class="pad mt16"><div class="win"><div style="font-weight:900">${esc(CITY.name)}の選挙データは、まだ入っていません</div><p class="small mut" style="margin:6px 0 0">${CITY.electionNote ? esc(CITY.electionNote.text) : "候補者の公約をファイルに入れると、ここに「技」が出ます。授業で使うときは、次の選挙の公約を入れてみてください。"}</p>${CITY.electionNote ? `<p class="src">出典：<a href="${esc(CITY.electionNote.url)}" target="_blank" rel="noopener">${esc(CITY.electionNote.label)}</a></p>` : ""}</div></div>
+      <div class="pad mt16"><div class="win"><div style="font-weight:900">${esc(CITY.name)}の選挙データは、まだ入っていません</div><p class="small mut" style="margin:6px 0 0">${CITY.electionNote ? esc(CITY.electionNote.text) : "候補者の公約をファイルに入れると、ここに「技」が出ます。授業で使うときは、次の選挙の公約を入れてみてください。"}</p>${CITY.electionNote ? `<p class="src">出典：${[CITY.electionNote, ...(CITY.electionNote.more || [])].map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join("<br>")}</p>` : ""}</div></div>
       <div class="grow"></div><div class="actions"><button type="button" class="btn" data-act="next-battle" data-choice="nodata">${nextLabel}</button></div>`;
     }
     const cands = EL.candidates;
