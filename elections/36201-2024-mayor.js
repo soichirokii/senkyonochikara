@@ -15,8 +15,8 @@ const ELECTION = {
   noteSrc: "go2senkyo",
   turnout: 41.37,
   sources: {
-    koho: { label: "徳島市選挙管理委員会「令和6年4月7日執行 徳島市長選挙公報」の見出しの要約（公報は現在、市のサイトで公開終了）", url: "https://osanpo-picks.com/tokushima-senkyo/" },
-    kokumin: { label: "国民民主党ニュース（2024年4月5日）福山候補の街頭演説", url: "https://new-kokumin.jp/news/election/20240405_3" },
+    koho: { kind: "選挙公報の見出し", label: "徳島市選挙管理委員会「令和6年4月7日執行 徳島市長選挙公報」の見出しの要約（公報は現在、市のサイトで公開終了）", url: "https://osanpo-picks.com/tokushima-senkyo/" },
+    kokumin: { kind: "応援演説の報道", label: "国民民主党ニュース（2024年4月5日）福山候補の街頭演説", url: "https://new-kokumin.jp/news/election/20240405_3" },
     go2senkyo: { label: "選挙ドットコム（2024年4月5日）徳島市長選挙は新人と元職の一騎打ち", url: "https://go2senkyo.com/articles/2024/04/05/93383.html" },
     turnout2020: { label: "徳島市選挙管理委員会「令和2年 徳島市長選挙 結果調べ」", url: "https://www.city.tokushima.tokushima.jp/shisei/senkyo/kekka.files/R02.shityoukekkashirabe.pdf" },
     press20240604: { label: "徳島市 記者発表資料（2024年6月4日）令和6年第2回定例会に提出する議案等", url: "https://www.city.tokushima.tokushima.jp/shisei/mayor/mayor_press/press_2024/kaiken20240604.files/kaiken2024060402.pdf" },
@@ -49,6 +49,8 @@ const ELECTION = {
       ],
     },
   ],
+  /** 情報の量についての注意（画面に出します） */
+  infoNote: "公報の全文は、市のサイトで公開が終わっていて見られませんでした。遠藤さんは公報の見出しだけ、福山さんは見出しと応援演説の報道があるので、福山さんの技の方がくわしく見えます。くわしさのちがいは、公約の良し悪しではありません。",
   /** 市ぜんたいの悩み（市役所・駅前に出るボス） */
   bosses: [
     { id: "boss_station", sprite: "golem_stone", name: "さびれ駅前ゴーレム", worry: "駅前がさびしい",

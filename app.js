@@ -244,7 +244,8 @@
   const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
   SCREENS.walk = () => {
     const [W, H] = TOWN_ART_SIZE;
-    const places = Object.entries(TOWN_PLACES).filter(([k]) => placeMons(k).length).map(([k, p]) => {
+    const sealess = !placeMons("sea").some((m) => stars(m, area()) > 0);
+    const places = Object.entries(TOWN_PLACES).filter(([k]) => placeMons(k).length && !(k === "sea" && sealess)).map(([k, p]) => {
       const [x, y, w, h] = p.box;
       return `<button type="button" class="place${p.markRight ? " mark-right" : ""}" data-place="${k}" aria-label="${esc(placeLabel(k))}" style="left:${pct(x, W)};top:${pct(y, H)};width:${pct(w, W)};height:${pct(h, H)}">${markHtml(k)}<span class="place-name">${esc(p.name)}</span></button>`;
     }).join("");
@@ -262,9 +263,11 @@
       msg = `悩みを${MAX_COLLECT}体集めた！`;
       sub = "さあ、候補者の技で戦いに行こう";
     }
+    const noSea = !placeMons("sea").some((m) => stars(m, area()) > 0);
+    const seaCover = noSea ? `<div class="sea-cover" aria-hidden="true"></div>` : "";
     return `
     ${topHtml("町を歩く")}
-    <div class="map" id="town-map">${TOWN_ART}${places}<div class="hero" id="hero" style="left:${pct(hx - 4, W)};top:${pct(hy - 6, H)}">${HERO_SVG}</div><span class="map-legend">北 ↑　歩いて回れる範囲</span></div>
+    <div class="map${noSea ? " no-sea" : ""}" id="town-map">${TOWN_ART}${seaCover}${places}<div class="hero" id="hero" style="left:${pct(hx - 4, W)};top:${pct(hy - 6, H)}">${HERO_SVG}</div><span class="map-legend">町のようすはイメージです</span></div>
     <div class="msg"><div class="win"><div class="msg-main">${esc(msg)}</div><div class="small mut" style="margin-top:4px">${esc(sub)}</div></div></div>
     <div class="grow"></div>
     <div class="actions">
@@ -361,6 +364,7 @@
       <div class="waza-move">${esc(best.p.plain)}</div>
       ${eff}
       ${more.length ? `<div class="waza-more">ほかにも：${more.map(esc).join("／")}</div>` : ""}
+      <div class="waza-src">情報のもと：${esc([...new Set(hits.map((h) => EL.sources[h.p.src]?.kind || "資料"))].join("・"))}</div>
       <details class="why" data-stop><summary>くわしく・出典を見る</summary>${hits.map((h) => `<p>見出し：「${esc(h.p.title)}」<br>出典：${srcLink(h.p.src)}</p>`).join("")}</details>
     </div>`;
   }
@@ -393,7 +397,7 @@
     return `${foeHtml(m, i, mons.length)}
     <div class="q">どっちの技が効くと思う？</div>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">技は、選挙公報の見出しなどを、意味を変えずにやさしい言葉にしたものです。</p>
+    <p class="pad tiny mt12">技は、選挙公報の見出しなどを、意味を変えずにやさしい言葉にしたものです。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
       ${any.length > 1 ? `<div class="btn-row"><button type="button" class="btn white" data-act="choose" data-cand="both" aria-pressed="${chosen === "both"}">${chosen === "both" ? "✓ " : ""}どっちも効く</button><button type="button" class="btn" data-act="next-battle"${chosen ? "" : " disabled"}>決定</button></div>`
@@ -411,6 +415,19 @@
       else if (score[ch] != null) score[ch]++;
     }
     return score;
+  }
+  const ASK = {
+    issue_bus: "バスを使いやすくするために、何をしますか？",
+    issue_tsunami: "津波から町の人をどう守りますか？",
+    issue_school: "子どもの通学を安全で楽にするために、何をしますか？",
+    issue_medical: "近くで病院にかかれるようにするために、何をしますか？",
+    issue_childcare: "保育所の送り迎えを楽にするために、何をしますか？",
+    issue_shelter: "避難所まで安全ににげられるようにするために、何をしますか？",
+  };
+  function questionFor(m) {
+    const a = area();
+    if (m.kind === "area") return `${a.name}では、${factText(m.id, a)}${ASK[m.id] || "どうしますか？"}`;
+    return `「${m.worry}」について、具体的に何をしますか？`;
   }
   SCREENS.result = () => {
     const mons = collectedMons();
@@ -442,14 +459,25 @@
     <div class="pad mt20 small" style="font-weight:900;color:var(--mut);margin-bottom:6px">あなたの冒険の記録</div>
     <div class="records">${rows}</div>
     ${blanks.length ? `<div class="pad mt12"><div class="win" style="border-color:var(--danger)"><b style="color:var(--danger)">${blanks.length}体は、だれも倒せなかった（公約の空白）</b><div class="small" style="margin-top:2px">次の選挙で、候補者に聞いてみたい悩みです。</div></div></div>` : ""}
+    ${askHtml(mons)}
     <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、公約の見出しを比べた結果です。</p>
     <div class="grow"></div>
     <div class="actions">
       ${EL ? `<button type="button" class="btn" data-nav="answer">答え合わせ：実際の選挙は？</button>` : ""}
+      ${typeof SURVEY_URL === "string" && SURVEY_URL ? `<a class="btn white" href="${esc(SURVEY_URL)}" target="_blank" rel="noopener">アンケートに答える（1分）</a>` : ""}
       <button type="button" class="btn white" data-act="share">結果をシェア</button>
       <button type="button" class="link-btn" data-act="restart">もう一度、町を歩く</button>
     </div>`;
   };
+
+  function askHtml(mons) {
+    const pick = mons.filter((m) => ["blank", "none"].includes(state.battles[m.id]));
+    const list = (pick.length ? pick : mons.slice(0, 1)).slice(0, 2);
+    if (!list.length) return "";
+    return `<div class="pad mt16"><div class="ask"><div class="ask-label">次の選挙で、候補者に聞いてみよう</div>
+      ${list.map((m) => `<div class="ask-item">${spriteHtml(m.sprite)}<p class="ask-q">${esc(questionFor(m))}</p><button type="button" class="ask-copy" data-act="copy-q" data-mon="${m.id}">コピー</button></div>`).join("")}
+      <p class="small" style="margin:8px 0 0">選挙の前の演説会や、候補者のSNS・ホームページの「質問」から送れます。公約に書いてもらえれば、次は倒せるかもしれません。</p></div></div>`;
+  }
 
   // ---------- ⑥ 答え合わせ（と、公約の空白） ----------
   const GAP_RULES = {
@@ -673,6 +701,12 @@
           return show("result");
         }
         case "share": return share();
+        case "copy-q": {
+          const m = MON_BY_ID[id];
+          const text = questionFor(m);
+          (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast("質問をコピーしました"), () => toast(text));
+          return;
+        }
         case "restart":
           Object.assign(state, { collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
           return show("walk");

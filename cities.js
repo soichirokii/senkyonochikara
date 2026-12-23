@@ -15,3 +15,6 @@ const CITIES = [
   },
 ];
 const DEFAULT_CITY = "36201";
+
+/** 遊んだ人のアンケート（Googleフォームなど）。URLを入れると、結果画面にボタンが出ます */
+const SURVEY_URL = "";
