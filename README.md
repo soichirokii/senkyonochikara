@@ -27,3 +27,18 @@ tools/build_tokushima.sh   # opendata.js と areas.geojson を作る
 
 ## 構成
 素のHTML/CSS/JS（ビルド不要）。`index.html` / `app.js` / `data.js`（選挙・モンスター）/ `opendata.js`（自動生成）/ `areas.geojson`（地図）/ `sprites.js` / `furigana.js` / `vendor/leaflet`
+
+## 全国どこでも（ほかの市町村で動かす）
+
+町のデータは、全国で公開されているオープンデータだけで作っています。市町村コードを入れるだけで、その市の町丁目ごとのデータができます。
+
+```bash
+pip install pyshp
+tools/build_city.sh 36202 鳴門市   # cities/36202/ ができる
+```
+
+できたら `cities.js` に1行足すと、アプリで選べます（`?city=36202`）。選挙の公約を足す方法は [elections/README.md](elections/README.md) を見てください。
+
+## オープンデータ
+
+町ごとの悩み指標と、「悩み × 公約」の対応表を CSV（CC BY 4.0）で公開しています → [opendata/](opendata/README.md)

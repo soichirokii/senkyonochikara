@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
 """
-徳島市のオープンデータから、町丁目ごとの「困りごと指標」を作る。
-出力: opendata.js（const OPEN_DATA = {...}）と areas.geojson（地図の塗り分け用）
+全国どの市町村でも、オープンデータから町丁目ごとの「悩みの指標」を作る。
+出力: cities/<市町村コード>/opendata.js（const OPEN_DATA = {...}）と areas.geojson（地図の塗り分け用）
 
-使い方: tools/build_tokushima.sh を参照（データの取得から実行まで）
+使い方: tools/build_city.sh <市町村コード> <市町村名>（データの取得から実行まで）
+  例: tools/build_city.sh 36201 徳島市
 必要: python3, pyshp（pip install pyshp）
+使うデータ（すべて全国で公開されているもの）:
+  e-Stat 国勢調査2020 小地域（境界・人口・年齢）／国土数値情報（医療機関・福祉施設・学校・避難施設・津波浸水想定）／
+  GTFSデータリポジトリ（その都道府県のバス・鉄道の時刻表）
 """
 import csv
+import glob
 import io
 import json
 import math
 import os
+import re
 import sys
 from collections import defaultdict
 from datetime import date
@@ -21,16 +27,37 @@ from build_opendata import (  # noqa: E402
     point_in_polygon, sample_points, bus_trips_near, nearest_dist, percentile_rank, stars_from_rank,
 )
 
-D = sys.argv[1] if len(sys.argv) > 1 else "data/tokushima"
-OUT_JS = sys.argv[2] if len(sys.argv) > 2 else "opendata.js"
-OUT_GEO = sys.argv[3] if len(sys.argv) > 3 else "areas.geojson"
+if len(sys.argv) < 4:
+    sys.exit("使い方: build_city.py <データのフォルダ> <市町村コード> <市町村名> [出力フォルダ]")
+D, CODE, CITY_NAME = sys.argv[1], sys.argv[2], sys.argv[3]
+OUT_DIR = sys.argv[4] if len(sys.argv) > 4 else f"cities/{CODE}"
+PREF = CODE[:2]
+OUT_JS = os.path.join(OUT_DIR, "opendata.js")
+OUT_GEO = os.path.join(OUT_DIR, "areas.geojson")
+
+
+def find(pattern, required=True):
+    """フォルダの中から、名前のパターンに合う最初のファイルを探す"""
+    hits = sorted(glob.glob(os.path.join(D, "**", pattern), recursive=True))
+    if not hits and required:
+        sys.exit(f"見つかりません: {pattern}（{D} の中）")
+    return hits[0] if hits else None
+
+
+def gtfs_label():
+    path = os.path.join(D, "gtfs", "feeds.json")
+    try:
+        names = [f["feed_name"] for f in json.load(open(path, encoding="utf-8"))]
+        return "、".join(names[:6]) + (f" ほか{len(names) - 6}件" if len(names) > 6 else "")
+    except (OSError, ValueError, KeyError):
+        return "バス"
 
 # 指標の定義（issueId は data.js の悩みモンスターと対応）
 INDICATORS = {
     "issue_bus": {"label": "近くのバス停の平日の便数（上下合計）", "unit": "便/日", "higher_is_worse": False,
-                  "source": "GTFSデータリポジトリ：徳島市営バス・徳島バス・上八万コミュニティバス・応神ふれあいバス（CC BY 4.0）"},
+                  "source": "GTFSデータリポジトリ（CC BY 4.0）"},
     "issue_tsunami": {"label": "南海トラフ地震の津波で想定される浸水の深さ（地区の平均）", "unit": "m", "higher_is_worse": True,
-                      "source": "国土数値情報 津波浸水想定（A40, 2016年, 徳島県）"},
+                      "source": "国土数値情報 津波浸水想定（A40）"},
     "issue_shelter": {"label": "いちばん近い避難所までの距離", "unit": "m", "higher_is_worse": True,
                       "source": "国土数値情報 避難施設（P20, 2012年）"},
     "issue_school": {"label": "いちばん近い小学校までの距離", "unit": "m", "higher_is_worse": True,
@@ -44,11 +71,19 @@ AREA_SOURCE = "町丁目の境界・人口・年齢：e-Stat 国勢調査2020 �
 
 
 def tsunami_depth_value(label):
-    """'1m以上 ～ 2m未満' → 区間の真ん中の値（m）"""
+    """'1m以上 ～ 2m未満' → 区間の真ん中の値（m）。都道府県によって書き方がちがうので、数字から読む"""
+    label = str(label).strip()
     table = {"0.01m以上 ～ 0.3m未満": 0.15, "0.3m以上 ～ 1m未満": 0.65, "1m以上 ～ 2m未満": 1.5,
              "2m以上 ～ 3m未満": 2.5, "3m以上 ～ 4m未満": 3.5, "4m以上 ～ 5m未満": 4.5,
              "5m以上 ～ 10m未満": 7.5, "10m以上": 10.0}
-    return table.get(label.strip(), 0.0)
+    if label in table:
+        return table[label]
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", label)]
+    if len(nums) >= 2:
+        return (nums[0] + nums[1]) / 2
+    if len(nums) == 1:
+        return nums[0]
+    return 0.0
 
 
 def load_age_table(path):
@@ -99,8 +134,9 @@ def simplify(ring, tol):
 
 def main():
     # ---- 町丁目（S_NAME 単位でまとめる。人口0は除く）----
-    feats = iter_features(f"{D}/x_estat/r2ka36201.shp")
-    ages = load_age_table(f"{D}/t82/tblT001082C36201.txt")
+    feats = iter_features(find(f"r2ka{CODE}.shp"))
+    t82 = find(f"tblT001082C{CODE}.txt", required=False)
+    ages = load_age_table(t82) if t82 else {}
     polys = defaultdict(list)
     pop = defaultdict(int)
     age = defaultdict(lambda: {"under15": 0, "over65": 0, "over75": 0, "total": 0})
@@ -119,14 +155,18 @@ def main():
 
     # ---- 施設・バス ----
     stops = []
-    for z in sorted(os.listdir(f"{D}/gtfs")):
-        stops += load_gtfs_trips_per_stop(f"{D}/gtfs/{z}")
+    for z in sorted(glob.glob(os.path.join(D, "gtfs", "*.zip"))):
+        try:
+            stops += load_gtfs_trips_per_stop(z)
+        except Exception as e:  # noqa: BLE001 こわれたフィードは飛ばす
+            print(f"GTFS をとばしました: {z} ({e})", file=sys.stderr)
+    INDICATORS["issue_bus"]["source"] = f"GTFSデータリポジトリ：{gtfs_label()}（CC BY 4.0）"
     stop_index = GridIndex(stops)
     fac = {
-        "issue_shelter": load_points(f"{D}/x_P20-12_36_GML/P20-12_36.shp"),
-        "issue_school": load_points(f"{D}/x_P29-21_36_GML/P29-21_36.geojson", "P29_003=16001"),
-        "issue_childcare": load_points(f"{D}/x_P14-21_36_GML/P14-21_36.geojson", "P14_006=0504|0505"),
-        "issue_medical": load_points(f"{D}/x_P04-20_36_GML/P04-20_36_GML/P04-20_36.geojson", "P04_001=1|2"),
+        "issue_shelter": load_points(find(f"P20-12_{PREF}.shp")),
+        "issue_school": load_points(find(f"P29-21_{PREF}.geojson"), "P29_003=16001"),
+        "issue_childcare": load_points(find(f"P14-21_{PREF}.geojson"), "P14_006=0504|0505"),
+        "issue_medical": load_points(find(f"P04-20_{PREF}.geojson"), "P04_001=1|2"),
     }
     fac_index = {k: GridIndex(v) for k, v in fac.items()}
     for k, v in fac.items():
@@ -137,14 +177,27 @@ def main():
     ally = [p[1] for n in names for rings in polys[n] for p in rings[0]]
     bb = (min(allx) - 0.01, min(ally) - 0.01, max(allx) + 0.01, max(ally) + 0.01)
     import shapefile
-    r = shapefile.Reader(f"{D}/x_A40-16_36_GML/A40-16_36.shp", encoding="cp932")
     tcell = defaultdict(list)
     C = 0.005
-    for i, sh in enumerate(r.iterShapes()):
+    a40 = find(f"A40-*_{PREF}*.shp", required=False)
+    if not a40:
+        print("津波浸水想定がない都道府県です（津波の指標はつくりません）", file=sys.stderr)
+        INDICATORS.pop("issue_tsunami")
+    r = shapefile.Reader(a40, encoding="cp932") if a40 else None
+    depth_col = None
+    if r:
+        for j, fld in enumerate(r.fields[1:]):
+            sample = str(r.record(0)[j]) if len(r) else ""
+            if "m" in sample and ("以上" in sample or "未満" in sample):
+                depth_col = j
+                break
+        if depth_col is None:
+            depth_col = 2
+    for i, sh in enumerate(r.iterShapes() if r else []):
         x0, y0, x1, y1 = sh.bbox
         if x1 < bb[0] or x0 > bb[2] or y1 < bb[1] or y0 > bb[3]:
             continue
-        depth = tsunami_depth_value(r.record(i)[2])
+        depth = tsunami_depth_value(r.record(i)[depth_col])
         parts = list(sh.parts) + [len(sh.points)]
         rings = [sh.points[parts[j]:parts[j + 1]] for j in range(len(parts) - 1)]
         item = (depth, (x0, y0, x1, y1), [[rings[0]] + rings[1:]])
@@ -160,7 +213,7 @@ def main():
         return best
 
     # ---- 町丁目ごとに計算 ----
-    values = {k: {} for k in INDICATORS}
+    values = {k: {} for k in INDICATORS}  # 津波データがない県では issue_tsunami を持たない
     extra = {}
     centers = {}
     for n in names:
@@ -168,8 +221,9 @@ def main():
         centers[n] = [round(sum(p[0] for p in pts) / len(pts), 5), round(sum(p[1] for p in pts) / len(pts), 5)]
         bus = [bus_trips_near(p, stop_index) for p in pts]
         values["issue_bus"][n] = round(sum(bus) / len(bus), 1)
-        ts = [tsunami_at(p[0], p[1]) for p in pts]
-        values["issue_tsunami"][n] = round(sum(ts) / len(ts), 2)
+        ts = [tsunami_at(p[0], p[1]) for p in pts] if r else [0.0]
+        if r:
+            values["issue_tsunami"][n] = round(sum(ts) / len(ts), 2)
         extra[n] = {"floodShare": round(sum(1 for t in ts if t > 0) / len(ts), 2), "floodMax": max(ts)}
         for k in fac:
             ds = [nearest_dist(p, fac[k], fac_index[k]) for p in pts]
@@ -203,21 +257,22 @@ def main():
 
     stats = {
         "population": total_pop,
-        "kids": tk, "elderly": te, "elderlyRate": round(te / tt, 3),
+        "kids": tk, "elderly": te, "elderlyRate": round(te / tt, 3) if tt else None,
         "busZeroPop": sum(pop[n] for n in names if values["issue_bus"][n] < 0.5),
         "busZeroAreas": sum(1 for n in names if values["issue_bus"][n] < 0.5),
         "floodPop": sum(pop[n] for n in names if extra[n]["floodShare"] >= 0.5),
-        "floodDeepPop": sum(pop[n] for n in names if values["issue_tsunami"][n] >= 2),
+        "floodDeepPop": sum(pop[n] for n in names if values.get("issue_tsunami", {}).get(n, 0) >= 2),
         "shelterFarPop": sum(pop[n] for n in names if values["issue_shelter"][n] >= 1000),
         "clinicFarPop": sum(pop[n] for n in names if values["issue_medical"][n] >= 2000),
     }
     data = {
-        "city": "徳島市", "cityCode": "36201", "areaSource": AREA_SOURCE,
+        "city": CITY_NAME, "cityCode": CODE, "areaSource": AREA_SOURCE,
         "generatedAt": date.today().isoformat(),
         "indicators": INDICATORS, "cityAverage": city_avg, "cityStats": stats, "areas": areas,
     }
+    os.makedirs(OUT_DIR, exist_ok=True)
     with open(OUT_JS, "w", encoding="utf-8") as f:
-        f.write("// 自動生成: tools/build_tokushima.py（手で編集しないでください）\n")
+        f.write("// 自動生成: tools/build_city.py（手で編集しないでください）\n")
         f.write("const OPEN_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
 
     # ---- 地図用の境界（軽量化）----
