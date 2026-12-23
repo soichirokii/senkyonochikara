@@ -26,15 +26,15 @@
   }
 
   let OD, AREAS, AREA_BY_ID, EL, MONS, MON_BY_ID, PLEDGES;
-  const state = { screen: "start", areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, furi: false, meet: null, heroAt: null };
+  const state = { screen: "start", areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, furi: false, meet: null, heroAt: null, vote: null };
 
   function load() {
     try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch { /* なくても動く */ }
   }
   function save() {
     try {
-      const { screen, areaId, collected, visited, battles, battleIndex, furi, heroAt } = state;
-      localStorage.setItem(STORE_KEY, JSON.stringify({ screen, areaId, collected, visited, battles, battleIndex, furi, heroAt }));
+      const { screen, areaId, collected, visited, battles, battleIndex, furi, heroAt, vote } = state;
+      localStorage.setItem(STORE_KEY, JSON.stringify({ screen, areaId, collected, visited, battles, battleIndex, furi, heroAt, vote }));
       localStorage.setItem("senkyo-city", CITY.code);
     } catch { /* 保存できなくても動く */ }
   }
@@ -463,7 +463,7 @@
     <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、公約の見出しを比べた結果です。</p>
     <div class="grow"></div>
     <div class="actions">
-      ${EL ? `<button type="button" class="btn" data-nav="answer">答え合わせ：実際の選挙は？</button>` : ""}
+      ${EL ? `<button type="button" class="btn" data-nav="compare">2人の公約を並べて見る</button>` : ""}
       ${typeof SURVEY_URL === "string" && SURVEY_URL ? `<a class="btn white" href="${esc(SURVEY_URL)}" target="_blank" rel="noopener">アンケートに答える（1分）</a>` : ""}
       <button type="button" class="btn white" data-act="share">結果をシェア</button>
       <button type="button" class="link-btn" data-act="restart">もう一度、町を歩く</button>
@@ -495,6 +495,42 @@
       return { m, pop: hit.reduce((s, x) => s + x.population, 0), areas: hit.length, txt };
     });
   }
+  // ==================== 2人の公約を並べて見る → 自分なら？ ====================
+  function worriesOf(pledgeId) {
+    return Object.entries(EL.answers || {}).filter(([, list]) => list.some((x) => x.pledge === pledgeId)).map(([mid]) => MON_BY_ID[mid]).filter(Boolean);
+  }
+  SCREENS.compare = () => {
+    const mine = new Set(state.collected);
+    const col = (c) => `<div class="cmp-col">
+      <div class="cmp-head" style="background:${c.color}"><span class="avatar no-furi" style="color:${c.color};background:#fff">${esc(c.initial)}</span><div><div style="font-weight:900;font-size:17px">${esc(c.name)}さん</div><div class="tiny" style="color:#fff;opacity:.9">${esc(c.profile || "")}</div></div></div>
+      ${c.pledges.map((p) => {
+        const ws = worriesOf(p.id);
+        const hit = ws.some((m) => mine.has(m.id));
+        return `<div class="cmp-p${hit ? " hit" : ""}" style="${hit ? `border-color:${c.color};background:${c.soft}` : ""}">
+          <div style="font-weight:900;line-height:1.5">${esc(p.plain)}</div>
+          <div class="small" style="margin-top:2px;color:${p.effect ? "var(--ink)" : "var(--mut)"}">${p.effect ? "→ " + esc(p.effect) : "？ 具体的に何をするかは書かれていない"}</div>
+          ${ws.length ? `<div class="cmp-tags">${ws.map((m) => `<span class="cmp-tag${mine.has(m.id) ? " mine" : ""}">${spriteHtml(m.sprite)}${esc(m.worry)}</span>`).join("")}</div>` : ""}
+          <div class="tiny mut" style="margin-top:4px">情報のもと：${esc(EL.sources[p.src]?.kind || "")}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+    const opts = [...EL.candidates.map((c) => [c.id, `${c.short}さん`, c.color]), ["undecided", "まだ決められない", "#585C74"]];
+    return `
+    <div style="padding:22px 18px 0"><div class="kicker">${esc(EL.title)}</div><h1 class="title" style="margin-top:4px">2人の公約を<br>並べて見よう</h1>
+      <p class="small mut" style="margin:6px 0 0">色がついているのは、あなたが集めた悩みに関係する公約です。</p></div>
+    <div class="pad mt12"><div class="cmp-grid">${EL.candidates.map(col).join("")}</div></div>
+    ${(() => { const none = collectedMons().filter((m) => !(EL.answers[m.id] || []).length); return none.length ? `<div class="pad mt12"><div class="win small" style="border-color:var(--danger)"><b style="color:var(--danger)">どちらの公約にもない、あなたの悩み：</b>${none.map((m) => esc(m.worry)).join("、")}</div></div>` : ""; })()}
+    ${EL.infoNote ? `<p class="pad tiny mut mt8">${esc(EL.infoNote)}</p>` : ""}
+    <div class="pad mt16"><div class="win" style="background:var(--ys)"><div style="font-weight:900;font-size:17px">あなたなら、だれに投票したい？</div>
+      <p class="small" style="margin:4px 0 10px">正解はありません。だれにも送られず、このスマホの中だけに残ります。</p>
+      <div class="vote-opts">${opts.map(([id, label, color]) => `<button type="button" class="vote-opt" data-act="vote" data-cand="${id}" aria-pressed="${state.vote === id}" style="--c:${color}">${esc(label)}</button>`).join("")}</div>
+    </div></div>
+    <div class="grow"></div>
+    <div class="actions">
+      <button type="button" class="btn" data-nav="answer"${state.vote ? "" : " disabled"}>${state.vote ? "答え合わせ：実際の選挙は？" : "えらぶと答え合わせに進めるよ"}</button>
+      <button type="button" class="link-btn" data-nav="result">結果に戻る</button>
+    </div>`;
+  };
   SCREENS.answer = () => {
     const cands = [...EL.candidates].sort((a, b) => b.votes - a.votes);
     const maxV = cands[0].votes;
@@ -503,6 +539,7 @@
     const gaps = cityGaps();
     return `
     <div style="padding:22px 18px 0"><div class="kicker">答え合わせ</div><h1 class="title" style="margin-top:4px">実際の選挙は<br>どうなった？</h1><div class="small mut" style="margin-top:4px">${esc(EL.date)} ${esc(EL.title.replace(/^\d+年\s*/, ""))}</div></div>
+    ${state.vote ? `<div class="pad mt12"><div class="win small">あなたが選んだのは <b>${state.vote === "undecided" ? "まだ決められない" : esc(EL.candidates.find((c) => c.id === state.vote)?.short || "") + "さん"}</b>。実際の人たちは、こう選びました。</div></div>` : ""}
     <div class="pad mt16"><div class="win votes">${cands.map((c) => `<div class="vote"><span>${esc(c.short)}${c.elected ? " 当選" : ""}</span><div class="vote-bar" style="width:${(c.votes / maxV) * 100}%;background:${c.color}">${fmt(c.votes)}票</div></div>`).join("")}</div></div>
     <div class="pad mt12 two">
       <div class="win"><div class="num-big">${Math.round(EL.turnout)}<small>%</small></div><div class="small mut">投票した人<br>（10人に${Math.round(EL.turnout / 10)}人）</div></div>
@@ -701,6 +738,7 @@
           if (state.battleIndex < mons.length - 1) { state.battleIndex++; return show("battle"); }
           return show("result");
         }
+        case "vote": state.vote = act.dataset.cand; return show("compare", { keepScroll: true, focus: false });
         case "share": return share();
         case "copy-q": {
           const m = MON_BY_ID[id];
@@ -709,11 +747,11 @@
           return;
         }
         case "restart":
-          Object.assign(state, { collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
+          Object.assign(state, { collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null, vote: null });
           return show("walk");
         case "reset":
           try { localStorage.removeItem(STORE_KEY); } catch { /* */ }
-          Object.assign(state, { areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
+          Object.assign(state, { areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null, vote: null });
           toast("記録を消しました");
           return show("start");
       }
