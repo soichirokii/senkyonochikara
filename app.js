@@ -1,35 +1,46 @@
 /**
- * せんきょのちから（徳島市版）
- * 町をえらぶ → 悩みモンスター（オープンデータ）→ 2024年市長選の公約とくらべる
+ * せんきょのちから
+ * 町を歩く → 悩みモンスター（オープンデータ）と出会う → 候補者の公約（技）で戦う → 結果 → 答え合わせ
+ * 町のデータ: cities/<市町村コード>/opendata.js　選挙: elections/<id>.js（cities.js に登録）
  */
 (function () {
   "use strict";
 
-  const STORE_KEY = "senkyo-tokushima-v1";
   const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = (n) => Number(n).toLocaleString("ja-JP");
+  const MAX_COLLECT = 4;
 
-  const AREAS = OPEN_DATA.areas;
-  const AREA_BY_ID = Object.fromEntries(AREAS.map((a) => [a.id, a]));
-  const PLEDGES = {};
-  ELECTION.candidates.forEach((c) => c.pledges.forEach((p) => (PLEDGES[p.id] = { ...p, cand: c })));
-  const MON_BY_ID = Object.fromEntries(MONSTERS.map((m) => [m.id, m]));
+  // ==================== 市を決めて、データを読みこむ ====================
+  const params = new URLSearchParams(location.search);
+  const savedCity = (() => { try { return localStorage.getItem("senkyo-city"); } catch { return null; } })();
+  const CITY = CITIES.find((c) => c.code === params.get("city")) || CITIES.find((c) => c.code === savedCity) || CITIES.find((c) => c.code === DEFAULT_CITY) || CITIES[0];
+  const STORE_KEY = `senkyo-v2-${CITY.code}`;
 
-  const state = Object.assign({ areaId: null, picked: [], furi: true, view: "town", sub: "main" }, load());
+  function loadScript(src) {
+    return new Promise((ok, ng) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = () => ng(new Error(src));
+      document.head.appendChild(s);
+    });
+  }
+
+  let OD, AREAS, AREA_BY_ID, EL, MONS, MON_BY_ID, PLEDGES;
+  const state = { screen: "start", areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, furi: false, meet: null, heroAt: null };
 
   function load() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+    try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch { /* なくても動く */ }
   }
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ areaId: state.areaId, picked: state.picked, furi: state.furi }));
+      const { screen, areaId, collected, visited, battles, battleIndex, furi, heroAt } = state;
+      localStorage.setItem(STORE_KEY, JSON.stringify({ screen, areaId, collected, visited, battles, battleIndex, furi, heroAt }));
+      localStorage.setItem("senkyo-city", CITY.code);
     } catch { /* 保存できなくても動く */ }
   }
 
   // ==================== 数字を生活の言葉に ====================
-  const walkMin = (m) => Math.max(1, Math.round((m * 1.3) / 80)); // 直線→道のり（×1.3）を分速80mで
+  const walkMin = (m) => Math.max(1, Math.round((m * 1.3) / 80)); // 直線距離×1.3を、分速80mで歩く
   function distText(m) {
     const min = walkMin(m);
     if (min > 30) return `歩いて約${min}分（自転車で約${Math.round((m * 1.3) / 250)}分）`;
@@ -37,77 +48,134 @@
   }
   function depthText(v) {
     if (v < 0.3) return "くるぶしくらい";
-    if (v < 1) return "ひざ〜こしくらい";
+    if (v < 1) return "ひざ〜腰くらい";
     if (v < 2) return "大人の背くらい";
-    if (v < 3) return "家の1階がしずむくらい";
-    return "2階までとどくくらい";
+    if (v < 3) return "家の1階が沈むくらい";
+    return "2階まで届くくらい";
   }
   function busText(v) {
-    if (v < 0.5) return "歩いて5分のところに、バスが来ない";
-    const perDir = v / 2;
-    const perHour = perDir / 15;
-    if (perHour < 1) return `バスは1日に約${Math.max(1, Math.round(perDir))}本（1時間に1本もない）`;
-    return `バスは1時間に約${Math.round(perHour)}本`;
+    if (v < 0.5) return "歩いて行ける所に、バスが来ない";
+    const perDir = v / 2; // 上りと下りの合計 → 片道
+    if (perDir / 15 < 1) return `近くのバスは1日に約${Math.max(1, Math.round(perDir))}本。1時間に1本も来ない`;
+    return `近くのバスは1時間に約${Math.round(perDir / 15)}本`;
   }
   const shareText = (r) => (r >= 0.95 ? "町のほぼ全部" : r < 0.1 ? "町の一部" : `町の約${Math.round(r * 10)}割`);
-  /** モンスターの「ひとこと」データ */
-  function factShort(id, a) {
-    const v = a.metrics[id]?.value;
-    switch (id) {
-      case "issue_bus": return busText(v);
-      case "issue_tsunami":
-        return v <= 0 ? "津波の浸水想定はない" : `${shareText(a.flood.floodShare)}が浸水する想定`;
-      case "issue_shelter": return `避難所まで${distText(v)}`;
-      case "issue_school": return `小学校まで${distText(v)}`;
-      case "issue_childcare": return `保育所・こども園まで${distText(v)}`;
-      case "issue_medical": return `病院・診療所まで${distText(v)}`;
-    }
-  }
-  function factBig(id, a) {
+  function factText(id, a) {
     const v = a.metrics[id]?.value;
     switch (id) {
       case "issue_bus": return `${busText(v)}。`;
       case "issue_tsunami":
-        if (v <= 0) return "この町は、津波の浸水想定の外です。";
-        return `南海トラフ地震の津波で、<em>${shareText(a.flood.floodShare)}</em>が水につかる想定。深いところは<em>${depthText(a.flood.floodMax)}</em>（${a.flood.floodMax >= 10 ? "10m以上" : "約" + a.flood.floodMax + "m"}）。`;
-      case "issue_shelter": return `いちばん近い避難所まで<em>${distText(v)}</em>。`;
-      case "issue_school": return `いちばん近い小学校まで<em>${distText(v)}</em>。`;
-      case "issue_childcare": return `いちばん近い保育所・こども園まで<em>${distText(v)}</em>。`;
-      case "issue_medical": return `いちばん近い病院・診療所まで<em>${distText(v)}</em>。`;
+        if (!(v > 0)) return "この町は、津波の浸水想定の外です。";
+        return `南海トラフ地震の津波で、${shareText(a.flood.floodShare)}が水につかる想定。深い所は${depthText(a.flood.floodMax)}（${a.flood.floodMax >= 10 ? "10m以上" : "約" + a.flood.floodMax + "m"}）。`;
+      case "issue_shelter": return `いちばん近い避難所まで、${distText(v)}。`;
+      case "issue_school": return `いちばん近い小学校まで、${distText(v)}。`;
+      case "issue_childcare": return `いちばん近い保育所・こども園まで、${distText(v)}。`;
+      case "issue_medical": return `いちばん近い病院・診療所まで、${distText(v)}。`;
     }
     return "";
   }
   function valueLabel(id, v) {
     if (id === "issue_bus") return `${fmt(Math.round(v))}便/日`;
     if (id === "issue_tsunami") return v <= 0 ? "なし" : `平均${v.toFixed(1)}m`;
-    return v >= 1000 ? `${(v / 1000).toFixed(1)}km` : `${fmt(v)}m`;
+    return v >= 1000 ? `${(v / 1000).toFixed(1)}km` : `${fmt(Math.round(v))}m`;
   }
-  const starsHtml = (n) => `<span class="stars" aria-label="つよさ${n}">${"★".repeat(n)}<span class="off">${"★".repeat(5 - n)}</span></span>`;
-  const level = (rank) => Math.max(1, Math.round(1 + rank * 98));
-  const sprite = (m) => `<span class="sprite" aria-hidden="true">${SPRITES[m.sprite] || ""}</span>`;
+  const POWER = ["いない", "とても弱い", "弱い", "ふつう", "強い", "とても強い"];
+  function stars(m, a) {
+    if (m.kind !== "area") return 5;
+    const met = a.metrics[m.id];
+    if (!met) return 0;
+    if (m.id === "issue_tsunami" && !(met.value > 0)) return 0;
+    return met.stars || 1;
+  }
+  const spriteHtml = (key) => `<span class="sprite" aria-hidden="true">${SPRITES[key] || ""}</span>`;
   const srcLink = (key) => {
-    const s = SOURCES[key];
+    const s = EL?.sources?.[key];
     return s ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>` : "";
   };
+  const HERO_SVG = '<svg viewBox="0 0 10 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="4" height="1" fill="#22253A"/><rect x="2" y="1" width="6" height="3" fill="#f6c99b"/><rect x="2" y="1" width="6" height="1" fill="#22253A"/><rect x="3" y="2" width="1" height="1" fill="#22253A"/><rect x="6" y="2" width="1" height="1" fill="#22253A"/><rect x="2" y="4" width="6" height="4" fill="#C8324F"/><rect x="1" y="5" width="1" height="2" fill="#f6c99b"/><rect x="8" y="5" width="1" height="2" fill="#f6c99b"/><rect x="3" y="8" width="2" height="3" fill="#1D5FD1"/><rect x="5" y="8" width="2" height="3" fill="#1D5FD1"/></svg>';
 
   // ==================== 画面の切りかえ ====================
-  function go(view) {
-    state.view = view;
-    $$(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
-    $$("[data-go]").forEach((b) => b.classList.toggle("is-active", b.dataset.go === view && !b.classList.contains("brand")));
-    if (view === "map") initDataMap();
-    if (view === "election") renderElection();
-    window.scrollTo({ top: 0 });
+  const app = () => $("#app");
+  const SCREENS = {};
+  const AFTER = {};
+  function show(screen, opts = {}) {
+    state.screen = screen;
+    save();
+    app().innerHTML = `<section class="screen" data-screen="${screen}">${SCREENS[screen]()}</section>`;
+    if (AFTER[screen]) AFTER[screen]();
+    if (!opts.keepScroll) window.scrollTo({ top: 0 });
+    const h = $("h1, h2", app());
+    if (h && opts.focus !== false) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
   }
-  function showTownSub(sub) {
-    state.sub = sub;
-    $("#town-start").hidden = sub !== "start";
-    $("#town-main").hidden = sub !== "main";
-    $("#town-result").hidden = sub !== "result";
-    window.scrollTo({ top: 0 });
+  const area = () => AREA_BY_ID[state.areaId];
+  const collectedMons = () => state.collected.map((id) => MON_BY_ID[id]).filter(Boolean);
+
+  function slotsHtml() {
+    const items = collectedMons();
+    let s = "";
+    for (let i = 0; i < MAX_COLLECT; i++) {
+      s += items[i] ? `<div class="slot full" title="${esc(items[i].worry)}">${spriteHtml(items[i].sprite)}</div>` : `<div class="slot empty" aria-hidden="true">？</div>`;
+    }
+    return `<div><div class="slots-label">集めた悩み（${items.length}/${MAX_COLLECT}）</div><div class="slots">${s}</div></div>`;
+  }
+  function topHtml(place) {
+    return `<div class="top"><div style="min-width:0"><div class="top-town no-furi">${esc(area()?.name || "")}</div><h2 class="top-place">${esc(place)}</h2></div>${slotsHtml()}</div>`;
   }
 
-  // ==================== 町をえらぶ ====================
+  // ---------- ① 町を選ぶ ----------
+  SCREENS.start = () => {
+    const a = area();
+    const cityOpts = CITIES.length > 1
+      ? `<label class="city-select">市町村：<select id="city-sel">${CITIES.map((c) => `<option value="${c.code}"${c.code === CITY.code ? " selected" : ""}>${esc(c.pref)} ${esc(c.name)}${c.election ? "" : "（選挙データ準備中）"}</option>`).join("")}</select></label>`
+      : "";
+    const samples = (CITY.sample || []).map((n) => AREAS.find((x) => x.name.startsWith(n))).filter(Boolean);
+    return `
+    <div class="start-hero">
+      <div class="kicker">${esc(CITY.name)} × オープンデータ × ${esc(EL ? EL.title : "選挙")}</div>
+      <h1>町を歩いて、<br>悩みモンスターに<br>出会おう</h1>
+      <div class="start-sprites">${spriteHtml("wave_blue")}${spriteHtml("slime_blue")}${spriteHtml("mimic_gold")}</div>
+    </div>
+    <div class="pad mt20"><div class="win">
+      <label for="town-input" style="display:block;font-size:17px;font-weight:900">どの町を冒険する？</label>
+      <input id="town-input" class="town-input" type="search" autocomplete="off" placeholder="町の名前（例：${esc(samples[0]?.name || "一番町")}）" aria-controls="town-suggest">
+      <ul id="town-suggest" class="suggest no-furi" role="listbox" hidden></ul>
+      <div class="btn-row mt8">
+        <button type="button" class="sub-btn" id="pick-map-btn">地図で選ぶ</button>
+        <button type="button" class="sub-btn" id="pick-geo-btn">今いる場所</button>
+      </div>
+      ${samples.length ? `<div class="samples no-furi">ためしに：${samples.map((x) => `<button type="button" data-area="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : ""}
+      ${cityOpts}
+    </div></div>
+    <p class="pad mt16 small mut">名前や住所は入れません。モンスターの強さは、国や市のオープンデータで決まります。戦うための技は、${esc(EL ? EL.title + "に出た候補者" : "選挙の候補者")}の公約です。</p>
+    <div class="grow"></div>
+    <div class="actions">
+      ${a ? `<button type="button" class="btn" data-nav="walk">${esc(a.name)}の冒険を続ける</button>` : ""}
+      <button type="button" class="link-btn" data-nav="about">このアプリについて（先生・大人の方へ）</button>
+    </div>`;
+  };
+  AFTER.start = () => {
+    const input = $("#town-input"), list = $("#town-suggest");
+    let items = [], cur = -1;
+    const render = () => {
+      if (!items.length) {
+        list.hidden = !input.value.trim();
+        list.innerHTML = input.value.trim() ? `<li aria-disabled="true">見つからないよ。「地図で選ぶ」も試してね</li>` : "";
+        return;
+      }
+      list.hidden = false;
+      list.innerHTML = items.map((x, i) => `<li role="option" data-area="${x.id}" aria-selected="${i === cur}">${esc(x.name)}<small>${fmt(x.population)}人</small></li>`).join("");
+    };
+    input.addEventListener("input", () => { items = searchAreas(input.value); cur = -1; render(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { cur = Math.min(items.length - 1, cur + 1); render(); e.preventDefault(); }
+      if (e.key === "ArrowUp") { cur = Math.max(0, cur - 1); render(); e.preventDefault(); }
+      if (e.key === "Enter") { const x = items[cur >= 0 ? cur : 0]; if (x) selectArea(x.id); e.preventDefault(); }
+    });
+    $("#pick-map-btn").addEventListener("click", openPickMap);
+    $("#pick-geo-btn").addEventListener("click", useLocation);
+    const sel = $("#city-sel");
+    if (sel) sel.addEventListener("change", () => { location.search = `?city=${sel.value}`; });
+  };
   function normalize(s) {
     return String(s).replace(/\s/g, "").replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
       .replace(/[ァ-ン]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
@@ -116,113 +184,371 @@
     const n = normalize(q);
     if (!n) return [];
     const starts = [], contains = [];
-    for (const a of AREAS) {
-      const name = normalize(a.name);
-      if (name.startsWith(n)) starts.push(a);
-      else if (name.includes(n)) contains.push(a);
+    for (const x of AREAS) {
+      const name = normalize(x.name);
+      if (name.startsWith(n)) starts.push(x); else if (name.includes(n)) contains.push(x);
     }
     return [...starts, ...contains].slice(0, 12);
   }
-  function initPicker() {
-    const input = $("#town-input");
-    const list = $("#town-suggest");
-    let items = [], cur = -1;
-    const render = () => {
-      if (!items.length) {
-        list.hidden = !input.value.trim();
-        list.innerHTML = input.value.trim() ? `<li aria-disabled="true">見つからないよ。「地図でえらぶ」もためしてね</li>` : "";
-        return;
-      }
-      list.hidden = false;
-      list.innerHTML = items.map((a, i) =>
-        `<li role="option" data-id="${a.id}" aria-selected="${i === cur}">${esc(a.name)}<small>${fmt(a.population)}人</small></li>`).join("");
-    };
-    input.addEventListener("input", () => { items = searchAreas(input.value); cur = -1; render(); });
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowDown") { cur = Math.min(items.length - 1, cur + 1); render(); e.preventDefault(); }
-      if (e.key === "ArrowUp") { cur = Math.max(0, cur - 1); render(); e.preventDefault(); }
-      if (e.key === "Enter") {
-        const a = items[cur >= 0 ? cur : 0];
-        if (a) selectArea(a.id);
-        e.preventDefault();
-      }
-    });
-    list.addEventListener("click", (e) => {
-      const li = e.target.closest("li[data-id]");
-      if (li) selectArea(li.dataset.id);
-    });
-
-    const samples = ["川内町鶴島", "一番町", "八万町", "国府町府中"].map((n) => AREAS.find((a) => a.name.startsWith(n))).filter(Boolean);
-    $("#sample-towns").innerHTML = samples.map((a) => `<button type="button" data-id="${a.id}">${esc(a.name)}</button>`).join("");
-    $("#sample-towns").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-id]");
-      if (b) selectArea(b.dataset.id);
-    });
-    $("#pick-map-btn").addEventListener("click", openPickMap);
-    $("#pick-geo-btn").addEventListener("click", useLocation);
-
-    const s = OPEN_DATA.cityStats;
-    $("#intro-stats").innerHTML = [
-      [fmt(Math.round(s.floodPop / 10000)), "万人", "津波で町の半分以上が浸水する想定の地区にすむ人"],
-      [fmt(Math.round(TURNOUT_BY_AGE.rows[2][1])), "%", "20〜24歳の投票率（2020年 市長選）"],
-      [fmt(AREAS.length), "町", "データで調べた町（町丁目）"],
-      [String(MONSTERS.length), "体", "悩みモンスター"],
-    ].map(([n, u, l]) => `<div class="stat"><div class="stat-num">${n}<small>${u}</small></div><div class="stat-label">${l}</div></div>`).join("");
-  }
   function selectArea(id) {
     if (!AREA_BY_ID[id]) return;
-    state.areaId = id;
-    save();
-    $("#town-input").value = "";
-    $("#town-suggest").hidden = true;
+    if (state.areaId !== id) Object.assign(state, { areaId: id, collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
     closePickMap();
-    renderTown();
-    go("town");
-    showTownSub("main");
+    show("walk");
   }
   function nearestArea(lat, lon) {
     let best = null, bd = Infinity;
-    for (const a of AREAS) {
-      const dy = (a.center[0] - lat) * 111;
-      const dx = (a.center[1] - lon) * 92;
+    for (const x of AREAS) {
+      const dy = (x.center[0] - lat) * 111, dx = (x.center[1] - lon) * 92;
       const d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = a; }
+      if (d < bd) { bd = d; best = x; }
     }
     return Math.sqrt(bd) <= 3 ? best : null;
   }
   function useLocation() {
     if (!navigator.geolocation) return toast("この端末では場所がわかりません");
-    toast("場所をしらべています…");
+    toast("場所を調べています…");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const a = nearestArea(pos.coords.latitude, pos.coords.longitude);
-        if (a) { selectArea(a.id); toast(`${a.name} をえらびました`); } else toast("徳島市の外にいるみたい。町の名前を入れてね");
+        const x = nearestArea(pos.coords.latitude, pos.coords.longitude);
+        if (x) { toast(`${x.name}を選びました`); selectArea(x.id); } else toast(`${CITY.name}の外にいるみたい。町の名前を入れてね`);
       },
       () => toast("場所がわかりませんでした。町の名前を入れてね"),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
     );
   }
 
-  // ==================== 地図（共通） ====================
+  // ---------- ② 町を歩く ----------
+  function placeMons(place) {
+    if (place === "cityhall") return MONS.filter((m) => m.kind === "boss");
+    return MONS.filter((m) => m.kind === "area" && m.place === place);
+  }
+  function markHtml(place) {
+    const mons = placeMons(place);
+    if (!mons.length) return "";
+    const got = mons.find((m) => state.collected.includes(m.id));
+    if (got) return `<span class="mark got">${spriteHtml(got.sprite)}</span>`;
+    if (place === "cityhall") return `<span class="mark big" aria-hidden="true">!</span>`;
+    const st = stars(mons[0], area());
+    if (st >= 3) return `<span class="mark big" aria-hidden="true">!</span>`;
+    if (st > 0 && !state.visited.includes(place)) return `<span class="mark small" aria-hidden="true">?</span>`;
+    return "";
+  }
+  function placeLabel(place) {
+    const mons = placeMons(place);
+    const p = TOWN_PLACES[place];
+    if (place === "cityhall") return `${p.name}：市ぜんたいの悩みがいる`;
+    const st = stars(mons[0], area());
+    return `${p.name}：${st >= 3 ? "大きい悩みがいる" : st > 0 ? "何かいるかも" : "何もいない"}`;
+  }
+  const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
+  SCREENS.walk = () => {
+    const [W, H] = TOWN_ART_SIZE;
+    const places = Object.entries(TOWN_PLACES).filter(([k]) => placeMons(k).length).map(([k, p]) => {
+      const [x, y, w, h] = p.box;
+      return `<button type="button" class="place${p.markRight ? " mark-right" : ""}" data-place="${k}" aria-label="${esc(placeLabel(k))}" style="left:${pct(x, W)};top:${pct(y, H)};width:${pct(w, W)};height:${pct(h, H)}">${markHtml(k)}<span class="place-name">${esc(p.name)}</span></button>`;
+    }).join("");
+    const [hx, hy] = state.heroAt || HERO_HOME;
+    const n = state.collected.length;
+    const big = Object.keys(TOWN_PLACES).filter((k) => k !== "cityhall" && placeMons(k).some((m) => stars(m, area()) >= 3));
+    let msg, sub;
+    if (n === 0) {
+      msg = big.length ? `${TOWN_PLACES[big[0]].name}のほうから、あやしい気配がする…` : "この町は、大きな悩みが少ないみたい。";
+      sub = "「！」は、この町で大きい悩み。場所をタップして行ってみよう";
+    } else if (n < MAX_COLLECT) {
+      msg = `悩みを${n}体集めた！`;
+      sub = `あと${MAX_COLLECT - n}体まで集められる。準備ができたら戦いに行こう`;
+    } else {
+      msg = `悩みを${MAX_COLLECT}体集めた！`;
+      sub = "さあ、候補者の技で戦いに行こう";
+    }
+    return `
+    ${topHtml("町を歩く")}
+    <div class="map" id="town-map">${TOWN_ART}${places}<div class="hero" id="hero" style="left:${pct(hx - 4, W)};top:${pct(hy - 6, H)}">${HERO_SVG}</div><span class="map-legend">北 ↑　歩いて回れる範囲</span></div>
+    <div class="msg"><div class="win"><div class="msg-main">${esc(msg)}</div><div class="small mut" style="margin-top:4px">${esc(sub)}</div></div></div>
+    <div class="grow"></div>
+    <div class="actions">
+      <button type="button" class="btn" data-act="fight"${n ? "" : " disabled"}>${n ? `集めた悩みと戦う（${n}体）` : "悩みを集めると戦えるよ"}</button>
+      <button type="button" class="link-btn" data-nav="start">町を変える</button>
+    </div>`;
+  };
+  function walkTo(place) {
+    const [x, y, w, h] = TOWN_PLACES[place].box;
+    state.heroAt = [x + w / 2, y + h + 4];
+    const [W, H] = TOWN_ART_SIZE;
+    const hero = $("#hero");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (hero) { hero.style.left = pct(state.heroAt[0] - 4, W); hero.style.top = pct(state.heroAt[1] - 6, H); }
+    if (!state.visited.includes(place)) state.visited.push(place);
+    state.meet = place;
+    setTimeout(() => show(place === "cityhall" ? "cityhall" : "meet"), reduce ? 0 : 480);
+  }
+
+  // ---------- ③ 出会う ----------
+  SCREENS.meet = () => {
+    const a = area();
+    const m = placeMons(state.meet)[0];
+    const st = stars(m, a);
+    const p = TOWN_PLACES[state.meet];
+    if (st === 0) {
+      return `${topHtml(p.name)}
+      <div class="meet-sprite" style="opacity:.35">${spriteHtml(m.sprite)}</div>
+      <h1 class="meet-title">ここには、${esc(m.name)}はいなかった</h1>
+      <div class="pad mt16"><div class="win"><div class="win-label">データでわかったこと</div><div class="fact-big">${esc(factText(m.id, a))}</div><p class="src">${esc(OD.indicators[m.id]?.source || "")}</p></div></div>
+      <div class="grow"></div>
+      <div class="actions"><button type="button" class="btn white" data-act="back-walk">ほかの場所へ行く</button></div>`;
+    }
+    const met = a.metrics[m.id];
+    const avg = OD.cityAverage[m.id];
+    const max = Math.max(met.value, avg) * 1.15 || 1;
+    const got = state.collected.includes(m.id);
+    const full = !got && state.collected.length >= MAX_COLLECT;
+    const ind = OD.indicators[m.id];
+    return `${topHtml(p.name)}
+    <div class="meet-sprite">${spriteHtml(m.sprite)}</div>
+    <h1 class="meet-title">${esc(m.name)}が現れた！</h1>
+    <div class="power">
+      <div class="power-row"><span>この町での強さ</span><b>${POWER[st]}（5段階で${st}）</b></div>
+      <div class="power-bar" role="img" aria-label="強さ 5段階で${st}"><i style="width:${st * 20}%"></i></div>
+    </div>
+    <div class="pad mt16"><div class="win">
+      <div class="win-label">悩み：${esc(m.worry)}</div>
+      <div class="fact-big">${esc(factText(m.id, a))}</div>
+      <div class="cmp">
+        <div class="cmp-row"><span class="lab no-furi">${esc(a.name)}</span><span class="bar"><i style="width:${(met.value / max) * 100}%"></i></span><span class="num">${valueLabel(m.id, met.value)}</span></div>
+        <div class="cmp-row city"><span class="lab">${esc(CITY.name)}の平均</span><span class="bar"><i style="width:${(avg / max) * 100}%"></i></span><span class="num">${valueLabel(m.id, avg)}</span></div>
+      </div>
+      <p class="src">データ：${esc(ind.label)}／${esc(ind.source)}</p>
+    </div></div>
+    <div class="grow"></div>
+    <div class="actions">
+      ${got ? `<button type="button" class="btn white" data-act="uncollect" data-mon="${m.id}">集めるのをやめる</button>`
+        : `<button type="button" class="btn" data-act="collect" data-mon="${m.id}"${full ? " disabled" : ""}>${full ? `もう${MAX_COLLECT}体集めたよ` : "この悩み、気になる！"}</button>`}
+      <button type="button" class="btn white" data-act="back-walk">ほかの場所へ行く</button>
+    </div>`;
+  };
+
+  SCREENS.cityhall = () => {
+    const bosses = placeMons("cityhall");
+    return `${topHtml("市役所・駅前")}
+    <h1 class="meet-title" style="margin-top:4px">市ぜんたいの悩みが集まっている！</h1>
+    <p class="pad center small mut" style="margin:6px 0 0">気になる悩みをタップして集めよう</p>
+    <div class="boss-list">${bosses.map((b) => {
+      const on = state.collected.includes(b.id);
+      return `<button type="button" class="boss" data-act="toggle-boss" data-mon="${b.id}" aria-pressed="${on}">${spriteHtml(b.sprite)}<span style="flex:1;min-width:0"><span class="boss-name" style="display:block">${esc(b.name)}</span><span class="boss-worry" style="display:block">悩み：${esc(b.worry)}</span><span class="boss-fact" style="display:block">${esc(b.fact || "")}</span></span><span class="boss-check">${on ? "✓ 集めた" : "気になる"}</span></button>`;
+    }).join("")}</div>
+    <div class="grow"></div>
+    <div class="actions"><button type="button" class="btn white" data-act="back-walk">町に戻る</button></div>`;
+  };
+
+  // ---------- ④ 戦う ----------
+  function hitsFor(monId, candId) {
+    const list = EL?.answers?.[monId] || [];
+    return list.map((x) => ({ ...x, p: PLEDGES[x.pledge] })).filter((x) => x.p && x.p.cand.id === candId)
+      .sort((x, y) => (x.relation === "direct" ? 0 : 1) - (y.relation === "direct" ? 0 : 1));
+  }
+  function wazaHtml(c, hits, chosen) {
+    const best = hits[0];
+    const fit = best.relation === "direct" ? ["ぴったり", c.soft, c.color] : ["少し関係", "#F3F1EC", "#585C74"];
+    const eff = best.p.effect
+      ? `<div class="waza-eff" style="background:${c.soft}"><b style="color:${c.color}">→</b><span>${esc(best.p.effect)}</span></div>`
+      : `<div class="waza-eff unknown"><b>？</b><span>具体的に何をするかは、見出しには書かれていない</span></div>`;
+    const more = hits.slice(1).map((h) => h.p.plain);
+    const on = chosen === c.id || chosen === "both";
+    return `<div class="waza" role="button" tabindex="0" data-act="choose" data-cand="${c.id}" aria-pressed="${on}">
+      <span class="waza-check">✓ 選んだ</span>
+      <div class="waza-head"><span class="avatar no-furi" style="background:${c.color}">${esc(c.initial)}</span><span class="waza-who">${esc(c.short)}さんの技</span><span class="chip" style="background:${fit[1]};color:${fit[2]}">${fit[0]}</span></div>
+      <div class="waza-move">${esc(best.p.plain)}</div>
+      ${eff}
+      ${more.length ? `<div class="waza-more">ほかにも：${more.map(esc).join("／")}</div>` : ""}
+      <details class="why" data-stop><summary>くわしく・出典を見る</summary>${hits.map((h) => `<p>見出し：「${esc(h.p.title)}」<br>出典：${srcLink(h.p.src)}</p>`).join("")}</details>
+    </div>`;
+  }
+  const noneHtml = (c) => `<div class="waza-none"><span class="avatar no-furi" style="background:${c.color}">${esc(c.initial)}</span><div><div style="font-weight:900">${esc(c.short)}さん</div><div class="small mut">この悩みに効く技はなかった</div></div></div>`;
+  function foeHtml(m, i, n) {
+    return `<div class="foe"><div class="foe-pic">${spriteHtml(m.sprite)}</div><div style="min-width:0"><div class="foe-vs">バトル ${i + 1} / ${n}</div><h2 class="foe-name">${esc(m.name)}</h2><div class="foe-worry">悩み：${esc(m.worry)}</div></div></div>`;
+  }
+  SCREENS.battle = () => {
+    const mons = collectedMons();
+    const i = Math.min(state.battleIndex, mons.length - 1);
+    const m = mons[i];
+    const nextLabel = i === mons.length - 1 ? "結果を見る" : "次のバトルへ";
+    if (!EL) {
+      return `${foeHtml(m, i, mons.length)}
+      <div class="pad mt16"><div class="win"><div style="font-weight:900">${esc(CITY.name)}の選挙データは、まだ入っていません</div><p class="small mut" style="margin:6px 0 0">候補者の公約をファイルに入れると、ここに「技」が出ます。授業で使うときは、次の選挙の公約を入れてみてください。</p></div></div>
+      <div class="grow"></div><div class="actions"><button type="button" class="btn" data-act="next-battle" data-choice="nodata">${nextLabel}</button></div>`;
+    }
+    const cands = EL.candidates;
+    const hits = Object.fromEntries(cands.map((c) => [c.id, hitsFor(m.id, c.id)]));
+    const any = cands.filter((c) => hits[c.id].length);
+    const chosen = state.battles[m.id];
+    if (!any.length) {
+      return `${foeHtml(m, i, mons.length)}
+      <div class="q">どの技が効くと思う？</div>
+      <div class="wazas">${cands.map(noneHtml).join("")}</div>
+      <div class="blank"><div class="blank-title">だれも倒せない！</div><p style="margin:6px 0 0;line-height:1.65">${m.kind === "area" ? "この町の悩みなのに" : "市ぜんたいの悩みなのに"}、${cands.length}人とも公約で取り上げていませんでした。声が上がらないと、こういう悩みは見えないままです。</p></div>
+      <div class="pad mt16"><div class="win"><div class="win-label">考えてみよう</div><div style="font-weight:700;margin-top:2px">あなたが市長なら、「${esc(m.worry)}」をどうする？</div></div></div>
+      <div class="grow"></div><div class="actions"><button type="button" class="btn" data-act="next-battle" data-choice="blank">${nextLabel}</button></div>`;
+    }
+    return `${foeHtml(m, i, mons.length)}
+    <div class="q">どっちの技が効くと思う？</div>
+    <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
+    <p class="pad tiny mt12">技は、選挙公報の見出しなどを、意味を変えずにやさしい言葉にしたものです。</p>
+    <div class="grow"></div>
+    <div class="actions">
+      ${any.length > 1 ? `<div class="btn-row"><button type="button" class="btn white" data-act="choose" data-cand="both" aria-pressed="${chosen === "both"}">${chosen === "both" ? "✓ " : ""}どっちも効く</button><button type="button" class="btn" data-act="next-battle"${chosen ? "" : " disabled"}>決定</button></div>`
+        : `<button type="button" class="btn" data-act="next-battle"${chosen ? "" : " disabled"}>決定</button>`}
+      <button type="button" class="link-btn" data-act="choose" data-cand="none">${chosen === "none" ? "✓ " : ""}どれも効かないと思う</button>
+    </div>`;
+  };
+
+  // ---------- ⑤ 結果 ----------
+  function tally() {
+    const score = Object.fromEntries((EL?.candidates || []).map((c) => [c.id, 0]));
+    for (const m of collectedMons()) {
+      const ch = state.battles[m.id];
+      if (ch === "both") Object.keys(score).forEach((k) => score[k]++);
+      else if (score[ch] != null) score[ch]++;
+    }
+    return score;
+  }
+  SCREENS.result = () => {
+    const mons = collectedMons();
+    const score = tally();
+    const cands = EL?.candidates || [];
+    const best = Math.max(0, ...Object.values(score));
+    const tops = cands.filter((c) => score[c.id] === best && best > 0);
+    let leader;
+    if (!EL) leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:20px">集めた悩みは${mons.length}体</div><div class="small mut">選挙データを入れると、近い候補者がわかります</div></div></div>`;
+    else if (tops.length === 1) leader = `<div class="leader" style="background:${tops[0].color}"><span class="avatar no-furi" style="color:${tops[0].color}">${esc(tops[0].initial)}</span><div><div class="leader-name">${esc(tops[0].name)}さん</div><div class="small">${mons.length}体のうち${best}体を一緒に倒した</div></div></div>`;
+    else if (tops.length > 1) leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:22px">${tops.map((c) => esc(c.short) + "さん").join("と")}</div><div class="small mut">どちらとも${best}体ずつ一緒に倒した。同じくらい近い！</div></div></div>`;
+    else leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:22px">今回は、だれとも一緒に戦えなかった</div><div class="small mut">あなたの悩みは、公約の外にあるのかも</div></div></div>`;
+    const blanks = mons.filter((m) => state.battles[m.id] === "blank");
+    const rows = mons.map((m) => {
+      const ch = state.battles[m.id];
+      const c = cands.find((x) => x.id === ch);
+      let chip;
+      if (c) chip = `<span class="chip" style="background:${c.soft};color:${c.color}">${esc(c.short)}さんの技</span>`;
+      else if (ch === "both") chip = `<span class="chip" style="background:#F3F1EC;color:#22253A">2人の技</span>`;
+      else if (ch === "blank") chip = `<span class="chip" style="background:var(--ds);color:var(--danger)">だれも倒せない</span>`;
+      else if (ch === "none") chip = `<span class="chip" style="background:#F3F1EC;color:#585C74">効かないと思った</span>`;
+      else chip = `<span class="chip" style="background:#F3F1EC;color:#585C74">—</span>`;
+      return `<div class="record">${spriteHtml(m.sprite)}<span class="record-name">${esc(m.worry)}</span>${chip}</div>`;
+    }).join("");
+    return `
+    <div class="center" style="padding:24px 18px 0"><div style="font-family:var(--pixel);font-size:16px;color:var(--mut)">冒険クリア！</div>
+      <h1 style="font-size:19px;margin-top:8px">${EL ? "いちばん一緒に戦えたのは" : "あなたの冒険の記録"}</h1></div>
+    ${leader}
+    <div class="pad mt20 small" style="font-weight:900;color:var(--mut);margin-bottom:6px">あなたの冒険の記録</div>
+    <div class="records">${rows}</div>
+    ${blanks.length ? `<div class="pad mt12"><div class="win" style="border-color:var(--danger)"><b style="color:var(--danger)">${blanks.length}体は、だれも倒せなかった（公約の空白）</b><div class="small" style="margin-top:2px">次の選挙で、候補者に聞いてみたい悩みです。</div></div></div>` : ""}
+    <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、公約の見出しを比べた結果です。</p>
+    <div class="grow"></div>
+    <div class="actions">
+      ${EL ? `<button type="button" class="btn" data-nav="answer">答え合わせ：実際の選挙は？</button>` : ""}
+      <button type="button" class="btn white" data-act="share">結果をシェア</button>
+      <button type="button" class="link-btn" data-act="restart">もう一度、町を歩く</button>
+    </div>`;
+  };
+
+  // ---------- ⑥ 答え合わせ（と、公約の空白） ----------
+  const GAP_RULES = {
+    issue_bus: [(x) => x.metrics.issue_bus.value < 0.5, "人が、歩いて行ける所にバスが来ない町に住んでいる"],
+    issue_school: [(x) => x.metrics.issue_school.value >= 1500, "人が、小学校まで1.5km以上（歩いて約25分以上）の町に住んでいる"],
+    issue_medical: [(x) => x.metrics.issue_medical.value >= 2000, "人が、病院・診療所まで2km以上の町に住んでいる"],
+    issue_childcare: [(x) => x.metrics.issue_childcare.value >= 2000, "人が、保育所まで2km以上の町に住んでいる"],
+    issue_shelter: [(x) => x.metrics.issue_shelter.value >= 1000, "人が、避難所まで1km以上の町に住んでいる"],
+    issue_tsunami: [(x) => x.flood && x.flood.floodShare >= 0.5, "人が、町の半分以上が津波で浸水する想定の町に住んでいる"],
+  };
+  function cityGaps() {
+    return MONS.filter((m) => m.kind === "area" && !(EL.answers[m.id] || []).length && GAP_RULES[m.id]).map((m) => {
+      const [f, txt] = GAP_RULES[m.id];
+      const hit = AREAS.filter(f);
+      return { m, pop: hit.reduce((s, x) => s + x.population, 0), areas: hit.length, txt };
+    });
+  }
+  SCREENS.answer = () => {
+    const cands = [...EL.candidates].sort((a, b) => b.votes - a.votes);
+    const maxV = cands[0].votes;
+    const t = EL.turnoutByAge;
+    const young = t ? t.rows.find((r) => r[0].startsWith("20")) : null;
+    const gaps = cityGaps();
+    return `
+    <div style="padding:22px 18px 0"><div class="kicker">答え合わせ</div><h1 class="title" style="margin-top:4px">実際の選挙は<br>どうなった？</h1><div class="small mut" style="margin-top:4px">${esc(EL.date)} ${esc(EL.title.replace(/^\d+年\s*/, ""))}</div></div>
+    <div class="pad mt16"><div class="win votes">${cands.map((c) => `<div class="vote"><span>${esc(c.short)}${c.elected ? " 当選" : ""}</span><div class="vote-bar" style="width:${(c.votes / maxV) * 100}%;background:${c.color}">${fmt(c.votes)}票</div></div>`).join("")}</div></div>
+    <div class="pad mt12 two">
+      <div class="win"><div class="num-big">${Math.round(EL.turnout)}<small>%</small></div><div class="small mut">投票した人<br>（10人に${Math.round(EL.turnout / 10)}人）</div></div>
+      ${young ? `<div class="win"><div class="num-big" style="color:var(--danger)">${Math.round(young[1])}<small>%</small></div><div class="small mut">${esc(young[0])}の投票率<br>（${esc(t.election)}）</div></div>` : ""}
+    </div>
+    ${t ? `<div class="pad mt12"><div class="win"><div class="win-label">年代別の投票率（${esc(t.election)}）</div><div class="age-bars">${t.rows.map((r) => `<div class="age${r === young ? " hl" : ""}"><span>${esc(r[0])}</span><span class="bar"><i style="width:${r[1]}%"></i></span><span>${r[1].toFixed(1)}%</span></div>`).join("")}</div><p class="src">出典：${srcLink(t.src)}</p></div></div>` : ""}
+    ${gaps.length ? `<div class="pad mt12"><div class="win" style="border-color:var(--danger)"><div class="win-label" style="color:var(--danger)">公約の空白：だれも取り上げなかった悩み（${esc(CITY.name)}ぜんたい）</div>
+      ${gaps.map((g) => `<div class="gap-item">${spriteHtml(g.m.sprite)}<div><div style="font-weight:900">${esc(g.m.worry)}</div><div class="small"><span class="gap-num">${fmt(g.pop)}</span>${esc(g.txt)}（${g.areas}町）</div></div></div>`).join("")}
+      <p class="small" style="margin:6px 0 0">バスや通学は、車を運転できない中高生にとって身近な悩みです。でも、投票する若い人が少ないと、こうした悩みは公約に載りにくくなります。</p></div></div>` : ""}
+    ${EL.afterward ? `<div class="pad mt12"><div class="win"><div class="win-label">選挙の後、どうなった？</div><div style="margin-top:4px;line-height:1.7">${esc(EL.afterward.text)}</div><p class="src">出典：${srcLink(EL.afterward.src)}</p></div></div>` : ""}
+    <p class="punch">投票する人が少ない世代の悩みは、公約に載りにくい。次の選挙では、あなたも技を選べる。</p>
+    <div class="grow"></div>
+    <div class="actions">
+      ${EL.nextElection ? `<a class="btn" href="${esc(EL.nextElection.url)}" target="_blank" rel="noopener">次の選挙の日をチェック</a>` : ""}
+      <button type="button" class="btn white" data-nav="data">${esc(CITY.name)}ぜんたいのデータを見る</button>
+      <button type="button" class="link-btn" data-act="restart">もう一度、町を歩く</button>
+    </div>`;
+  };
+
+  // ---------- データ（地図・ダウンロード） ----------
+  SCREENS.data = () => {
+    const inds = Object.entries(OD.indicators);
+    return `
+    <div style="padding:20px 16px 0"><div class="kicker">${esc(CITY.name)}ぜんたい</div><h1 class="title">データで見る町の悩み</h1>
+      <p class="small mut" style="margin:6px 0 0">${fmt(AREAS.length)}の町（町丁目）を、悩みが大きいほど濃い色でぬっています。町をタップすると、その町で冒険できます。</p></div>
+    <div class="pad mt12"><label class="small" for="ind-sel" style="font-weight:900">どの悩みを見る？</label>
+      <select id="ind-sel" class="data-select">${inds.map(([k]) => `<option value="${k}">${esc(MON_BY_ID[k]?.worry || k)}</option>`).join("")}</select>
+      <div id="data-map" class="leaf mt8"></div>
+      <div class="legend" id="legend"></div>
+      <p class="src" id="ind-src"></p>
+    </div>
+    <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0）</div>
+      <ul class="dl">
+        <li><a href="opendata/${CITY.code}_areas.csv" download>町ごとの悩み指標（CSV）<small>町丁目 × バス便数・津波・学校/病院/保育所/避難所までの距離・人口</small></a></li>
+        ${EL ? `<li><a href="opendata/${EL.id}_pledges.csv" download>悩み × 公約の対応表（CSV）<small>${esc(EL.title)}：どの公約がどの悩みにこたえているか</small></a></li>` : ""}
+        <li><a href="https://github.com/soichirokii/senkyonochikara/tree/main/opendata" target="_blank" rel="noopener">データの説明・作り方<small>出典・計算方法・ライセンス</small></a></li>
+      </ul></div></div>
+    <div class="actions"><button type="button" class="btn white" data-nav="${state.areaId ? "walk" : "start"}">戻る</button></div>`;
+  };
+  AFTER.data = () => initDataMap();
+
+  SCREENS.about = () => `
+    <div style="padding:20px 16px 0"><div class="kicker">先生・大人の方へ</div><h1 class="title">このアプリについて</h1></div>
+    <div class="pad mt12"><div class="win" style="line-height:1.8">
+      <p style="margin:0"><b>ねらい</b>：公約や候補者のまとめは、難しい言葉の羅列になりがちです。このアプリは逆に、<b>自分の町の困りごとから、候補者が何を言っているかを知る</b>ための教材です。中高生が1人で、約5分で最後まで遊べます。</p>
+      <p><b>データ</b>：悩みの強さは、国勢調査・国土数値情報・バスの時刻表（GTFS）など、全国共通のオープンデータから町丁目ごとに計算しています。だから、ほかの市町村でも同じ方法で作れます。</p>
+      <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報の見出しなどを、意味を変えずにやさしい言葉にしています。見出しから中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
+      <p style="margin-bottom:0"><b>授業で使うには</b>：次の選挙の候補者の公約を、決まった形のファイルに入れると、その選挙で遊べます。作り方は <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> にあります。</p>
+    </div></div>
+    <div class="pad mt12"><div class="win"><div class="win-label">使っているデータ</div><ul class="sources">${sourcesList().map((s) => `<li>${s}</li>`).join("")}</ul></div></div>
+    <div class="actions"><button type="button" class="btn" data-nav="${state.areaId ? "walk" : "start"}">戻る</button><button type="button" class="link-btn" data-act="reset">記録を消す</button></div>`;
+  function sourcesList() {
+    const items = Object.values(OD.indicators).map((i) => esc(i.source));
+    items.push(esc(OD.areaSource), "年齢別人口：e-Stat 国勢調査2020 小地域集計（年齢5歳階級）");
+    if (EL) Object.keys(EL.sources).forEach((k) => items.push(srcLink(k)));
+    return [...new Set(items)];
+  }
+
+  // ==================== 地図 ====================
   let geoCache = null;
   async function loadGeo() {
     if (geoCache) return geoCache;
-    const res = await fetch("areas.geojson");
-    geoCache = await res.json();
+    geoCache = await (await fetch(`cities/${CITY.code}/areas.geojson`)).json();
     return geoCache;
   }
   function baseMap(el) {
-    const map = L.map(el, { zoomControl: true, attributionControl: true, minZoom: 10, maxZoom: 17 }).setView([34.06, 134.55], 12);
+    const c = AREAS[0]?.center || [35.68, 139.76];
+    const map = L.map(el, { zoomControl: true, minZoom: 9, maxZoom: 17 }).setView(c, 12);
     L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
-      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
-      maxZoom: 18,
+      attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>', maxZoom: 18,
     }).addTo(map);
     return map;
   }
-  const RAMP = ["#fff7d6", "#fde58a", "#fbbf24", "#f97316", "#dc2626"];
-  const colorFor = (stars) => (stars ? RAMP[stars - 1] : "#eeeeee");
-
-  // 地図でえらぶ
+  const RAMP = ["#FFF1C7", "#FFD36B", "#F7A33C", "#E86A3A", "#C8324F"];
   let pickMap = null;
   async function openPickMap() {
     $("#pickmap").hidden = false;
@@ -230,11 +556,11 @@
       pickMap = baseMap($("#pick-map"));
       const geo = await loadGeo();
       const layer = L.geoJSON(geo, {
-        style: () => ({ color: "#4338ca", weight: 1, fillColor: "#818cf8", fillOpacity: 0.12 }),
+        style: () => ({ color: "#22253A", weight: 1, fillColor: "#FFC93C", fillOpacity: 0.15 }),
         onEachFeature: (f, l) => {
           l.on("click", () => selectArea(f.properties.id));
-          l.on("mouseover", () => l.setStyle({ fillOpacity: 0.4 }));
-          l.on("mouseout", () => l.setStyle({ fillOpacity: 0.12 }));
+          l.on("mouseover", () => l.setStyle({ fillOpacity: 0.45 }));
+          l.on("mouseout", () => l.setStyle({ fillOpacity: 0.15 }));
           l.bindTooltip(AREA_BY_ID[f.properties.id]?.name || "", { sticky: true, direction: "top" });
         },
       }).addTo(pickMap);
@@ -243,357 +569,159 @@
     setTimeout(() => pickMap.invalidateSize(), 50);
   }
   function closePickMap() { $("#pickmap").hidden = true; }
-
-  // ==================== 町の画面 ====================
-  function areaMonsters(a) {
-    return MONSTERS.filter((m) => m.kind === "area")
-      .map((m) => ({ m, met: a.metrics[m.id] }))
-      .sort((x, y) => (y.met?.rank ?? 0) - (x.met?.rank ?? 0));
-  }
-  function monsterCard(m, a) {
-    const picked = state.picked.includes(m.id);
-    let side = "", fact = "", weak = false;
-    if (m.kind === "area") {
-      const met = a.metrics[m.id];
-      const stars = met.stars || 1;
-      weak = (m.id === "issue_tsunami" && met.value <= 0) || stars <= 1;
-      side = `${starsHtml(stars)}<span class="lv">Lv.${level(met.rank)}</span>`;
-      fact = `<span class="monster-fact">${esc(factShort(m.id, a))}</span>`;
-    } else {
-      side = `<span class="lv">BOSS</span>`;
-    }
-    if (!m.answers.length) side += `<span class="badge-blank">公約なし</span>`;
-    if (picked) side += `<span class="picked-badge">たおしたい</span>`;
-    return `<button type="button" class="monster${picked ? " is-picked" : ""}${weak ? " is-weak" : ""}" data-mon="${m.id}">
-      ${sprite(m)}
-      <span><span class="monster-name">${esc(m.name)}</span><span class="monster-worry">${esc(m.worry)}</span>${fact}</span>
-      <span class="monster-side">${side}</span>
-    </button>`;
-  }
-  function renderTown() {
-    const a = AREA_BY_ID[state.areaId];
-    if (!a) return showTownSub("start");
-    $("#town-name").textContent = a.name;
-    const chips = [`👥 <b>${fmt(a.population)}</b>人`];
-    if (a.kids != null) chips.push(`🧒 子ども <b>${fmt(a.kids)}</b>人`);
-    if (a.elderlyRate != null) chips.push(`👵 65歳以上 <b>${Math.round(a.elderlyRate * 100)}</b>%`);
-    $("#town-chips").innerHTML = chips.map((c) => `<span class="chip">${c}</span>`).join("");
-    $("#area-monsters").innerHTML = areaMonsters(a).map(({ m }) => monsterCard(m, a)).join("");
-    $("#city-monsters").innerHTML = MONSTERS.filter((m) => m.kind === "city").map((m) => monsterCard(m, a)).join("");
-    $("#picked-count").textContent = state.picked.length;
-  }
-
-  // ==================== モンスターのくわしい画面 ====================
-  let lastFocus = null;
-  function openMonster(id) {
-    const m = MON_BY_ID[id];
-    const a = AREA_BY_ID[state.areaId];
-    if (!m) return;
-    const picked = state.picked.includes(id);
-    let dataHtml = "";
-    if (m.kind === "area" && a) {
-      const met = a.metrics[id];
-      const ind = OPEN_DATA.indicators[id];
-      const avg = OPEN_DATA.cityAverage[id];
-      const max = Math.max(met.value, avg) * 1.15 || 1;
-      const pctWorse = Math.max(1, Math.round((1 - met.rank) * 100));
-      dataHtml = `
-        <div class="block">
-          <p class="block-title">データでみると</p>
-          <p class="big-fact">${factBig(id, a)}</p>
-          <div class="compare">
-            <div class="compare-row"><span class="no-furi">${esc(a.name.length > 6 ? a.name.slice(0, 6) + "…" : a.name)}</span><span class="bar"><i style="width:${(met.value / max) * 100}%"></i></span><span class="num">${valueLabel(id, met.value)}</span></div>
-            <div class="compare-row city"><span>徳島市の平均</span><span class="bar"><i style="width:${(avg / max) * 100}%"></i></span><span class="num">${valueLabel(id, avg)}</span></div>
-          </div>
-          <p class="rank-note">つよさ ${starsHtml(met.stars || 1)}　徳島市${fmt(AREAS.length)}町のうち、この悩みが大きい方から <b>上位${pctWorse}%</b></p>
-          <p class="source">データ：${esc(ind.label)}／${esc(ind.source)}</p>
-        </div>`;
-    } else if (m.fact) {
-      dataHtml = `<div class="block"><p class="block-title">どんな悩み？</p><p>${esc(m.fact)}</p></div>`;
-    }
-
-    const cands = ELECTION.candidates.map((c) => {
-      const hits = m.answers.map((x) => ({ ...x, p: PLEDGES[x.pledge] })).filter((x) => x.p && x.p.cand.id === c.id);
-      const list = hits.length
-        ? `<ul>${hits.map((x) => `<li><span class="rel rel-${x.relation}">${x.relation === "direct" ? "ぴったり" : "関係ありそう"}</span><span>${esc(x.p.title)}</span></li>`).join("")}</ul>`
-        : `<p class="none">見つけた資料の中には、この悩みにふれた公約はありませんでした。</p>`;
-      return `<div class="cand"><div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>${list}</div>`;
-    }).join("");
-
-    const blank = !m.answers.length
-      ? `<div class="blank-box block"><strong>だれの公約にもない悩み（空白）</strong><p style="margin:6px 0 0">データでは困っている町があるのに、2024年の選挙ではどの候補も（見出しでは）ふれていませんでした。次の選挙で、候補者に聞いてみたい悩みです。</p></div>`
-      : "";
-
-    $("#sheet-body").innerHTML = `
-      <div class="sheet-hero">${sprite(m)}<div><h2 class="sheet-title" id="sheet-title">${esc(m.name)}</h2><p class="sheet-worry">${esc(m.worry)}</p></div></div>
-      <p class="speech">「${esc(m.voice)}」</p>
-      ${dataHtml}
-      <div class="block">
-        <p class="block-title">2024年の市長選挙の公約では…</p>
-        <div class="pledges">${cands}</div>
-        <p class="source">「ぴったり」＝公約の見出しに直接書いてある／「関係ありそう」＝関係がありそうだけど、くわしい中身は選挙公報で確かめよう。出典：${m.answers.map((x) => PLEDGES[x.pledge]?.src).filter((v, i, s) => v && s.indexOf(v) === i).map(srcLink).join("、") || srcLink("koho")}</p>
-      </div>
-      ${blank}
-      <div class="think block"><p><b>考えてみよう</b>：あなたが市長なら、このモンスターをどうやってたおす？ お金や人は、どこから持ってくる？</p></div>
-      <div class="sheet-actions">
-        <button type="button" class="btn btn-block btn-pick${picked ? " is-on" : ""}" id="pick-btn" data-mon="${id}" aria-pressed="${picked}">${picked ? "✓ たおしたい にえらんだ" : "⚔️ たおしたい！"}</button>
-      </div>`;
-    lastFocus = document.activeElement;
-    $("#sheet").hidden = false;
-    document.body.style.overflow = "hidden";
-    $(".sheet-panel").scrollTop = 0;
-    $(".sheet-close").focus();
-  }
-  function closeSheet() {
-    $("#sheet").hidden = true;
-    document.body.style.overflow = "";
-    if (lastFocus) lastFocus.focus();
-  }
-  function togglePick(id) {
-    const i = state.picked.indexOf(id);
-    if (i >= 0) state.picked.splice(i, 1);
-    else { state.picked.push(id); toast("「たおしたい」にえらんだ！"); }
-    save();
-    renderTown();
-    const b = $("#pick-btn");
-    if (b) {
-      const on = state.picked.includes(id);
-      b.classList.toggle("is-on", on);
-      b.setAttribute("aria-pressed", on);
-      b.textContent = on ? "✓ たおしたい にえらんだ" : "⚔️ たおしたい！";
-    }
-  }
-
-  // ==================== まとめ ====================
-  function renderResult() {
-    const a = AREA_BY_ID[state.areaId];
-    const picked = state.picked.map((id) => MON_BY_ID[id]).filter(Boolean);
-    const body = $("#result-body");
-    if (!picked.length) {
-      body.innerHTML = `<div class="card"><p>まだ「たおしたい」悩みがえらばれていません。</p><p class="hint">モンスターを開いて「たおしたい！」をおしてね。</p></div>`;
-      return;
-    }
-    const candHtml = ELECTION.candidates.map((c) => {
-      const d = [], r = [];
-      picked.forEach((m) => {
-        const rels = m.answers.filter((x) => PLEDGES[x.pledge]?.cand.id === c.id).map((x) => x.relation);
-        if (rels.includes("direct")) d.push(m); else if (rels.length) r.push(m);
-      });
-      const n = picked.length;
-      return `<div class="card">
-        <div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}<small class="no-furi">${esc(c.kana)}</small></span></div>
-        <div class="score" style="margin-top:10px">
-          <div class="score-bar"><span class="d" style="width:${(d.length / n) * 100}%"></span><span class="r" style="width:${(r.length / n) * 100}%"></span></div>
-          <div class="score-legend"><span><i style="background:#10b981"></i>ぴったり ${d.length}こ</span><span><i style="background:#fbbf24"></i>関係ありそう ${r.length}こ</span><span>（えらんだ悩み ${n}こ中）</span></div>
-        </div>
-        <div class="pill-list">${d.map((m) => `<span class="pill d">${esc(m.name)}</span>`).join("")}${r.map((m) => `<span class="pill r">${esc(m.name)}</span>`).join("")}</div>
-      </div>`;
-    }).join("");
-    const blanks = picked.filter((m) => !m.answers.length);
-    const blankHtml = blanks.length
-      ? `<div class="blank-box" style="margin-top:14px"><strong>だれの公約にもなかった悩み</strong><div class="pill-list">${blanks.map((m) => `<span class="pill">${esc(m.name)}</span>`).join("")}</div><p class="hint">この悩みは、次の選挙で候補者に聞いてみよう。</p></div>`
-      : "";
-
-    body.innerHTML = `
-      <p class="section-lead">${a ? `<span class="no-furi">${esc(a.name)}</span>で` : ""}あなたが「たおしたい」にえらんだ悩みと、2024年の候補者の公約をくらべたよ。</p>
-      <div class="result-cand">${candHtml}</div>
-      ${blankHtml}
-      <p class="notice" style="margin-top:14px">⚠️ これは「どの候補が正しいか」を決めるものではありません。公約の見出しだけをくらべています。実際には、公約の中身や、実現できたかどうかも大切です。</p>
-      ${electionResultHtml()}
-      ${turnoutHtml()}
-      <div class="card" style="margin-top:14px">
-        <h3>次の選挙でやってみよう</h3>
-        <ul class="checklist">
-          <li>📮 <span>選挙公報（家にとどく、候補者の公約の紙）を読んで、あなたの悩みが書いてあるか探す</span></li>
-          <li>🗣️ <span>家族に「どんなことに困ってる？」と聞いてみる</span></li>
-          <li>❓ <span>だれの公約にもない悩みを、候補者に質問してみる</span></li>
-          <li>🗳️ <span>18歳になったら投票に行く（大人の人は、次の選挙で投票に行く）</span></li>
-        </ul>
-      </div>
-      <button type="button" class="btn btn-outline btn-block" style="margin-top:16px" id="share-btn">🔗 この結果をシェアする</button>`;
-  }
-  function electionResultHtml() {
-    const total = ELECTION.candidates.reduce((s, c) => s + c.votes, 0);
-    const max = Math.max(...ELECTION.candidates.map((c) => c.votes));
-    const people = Math.round(ELECTION.turnout / 10);
-    return `<div class="card" style="margin-top:14px">
-      <h3>じっさいの結果（${esc(ELECTION.date)}）</h3>
-      <div class="vote-result">${ELECTION.candidates.map((c) => `
-        <div class="vote-row"><span>${esc(c.name)}${c.elected ? " 🎉" : ""}</span><span class="bar"><i style="width:${(c.votes / max) * 100}%;background:${c.color}">${fmt(c.votes)}票</i></span></div>`).join("")}
-      </div>
-      <p style="margin:14px 0 0">投票した人は <b>10人に${people}人</b>（投票率 ${ELECTION.turnout}%）</p>
-      <div class="people" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<span class="${i < people ? "" : "no"}">🧑</span>`).join("")}</div>
-      <p class="source">有効投票 約${fmt(Math.round(total / 1000) * 1000)}票。出典：${srcLink(ELECTION.resultSrc)}</p>
-    </div>`;
-  }
-  function turnoutHtml() {
-    const max = 60;
-    return `<div class="card" style="margin-top:14px">
-      <h3>年代別の投票率</h3>
-      <p class="hint" style="margin-top:0">${esc(TURNOUT_BY_AGE.election)}（全体 ${TURNOUT_BY_AGE.total}%）</p>
-      <div class="turnout-chart">${TURNOUT_BY_AGE.rows.map(([k, v]) => `
-        <div class="turnout-row${v < 25 ? " low" : ""}"><span>${esc(k)}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><span class="num">${v.toFixed(1)}%</span></div>`).join("")}
-      </div>
-      <p style="margin:12px 0 0">20代前半は <b>5人に1人</b> しか投票していません。投票する人が少ない世代の悩みは、公約にのりにくくなるかもしれません。</p>
-      <p class="source">出典：${srcLink(TURNOUT_BY_AGE.src)}</p>
-    </div>`;
-  }
-  async function share() {
-    const a = AREA_BY_ID[state.areaId];
-    const names = state.picked.map((id) => MON_BY_ID[id]?.name).filter(Boolean);
-    const text = `${a ? a.name + "の" : ""}悩みモンスター：${names.join("、")}。公約とくらべてみた！ #せんきょのちから`;
-    const url = location.origin + location.pathname;
-    try {
-      if (navigator.share) await navigator.share({ title: "せんきょのちから", text, url });
-      else { await navigator.clipboard.writeText(`${text} ${url}`); toast("コピーしました"); }
-    } catch { /* キャンセル */ }
-  }
-
-  // ==================== データマップ ====================
-  let dataMap = null, dataLayer = null, curInd = "issue_tsunami";
   async function initDataMap() {
-    const chips = $("#map-chips");
-    if (!chips.children.length) {
-      chips.innerHTML = MONSTERS.filter((m) => m.kind === "area").map((m) =>
-        `<button type="button" role="tab" data-ind="${m.id}" aria-selected="${m.id === curInd}">${esc(m.short)}</button>`).join("");
-      chips.addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-ind]");
-        if (!b) return;
-        curInd = b.dataset.ind;
-        $$("button", chips).forEach((x) => x.setAttribute("aria-selected", x === b));
-        paintDataMap();
-      });
-    }
-    if (!dataMap) {
-      dataMap = baseMap($("#data-map"));
-      const geo = await loadGeo();
-      dataLayer = L.geoJSON(geo, {
-        style: () => ({ weight: 0.6, color: "#ffffff", fillOpacity: 0.78 }),
-        onEachFeature: (f, l) => l.on("click", (e) => {
-          const a = AREA_BY_ID[f.properties.id];
-          if (!a) return;
-          const met = a.metrics[curInd];
-          L.popup().setLatLng(e.latlng).setContent(
-            `<div class="pop-name no-furi">${esc(a.name)}</div><div>${esc(MON_BY_ID[curInd].name)} ${starsHtml(met.stars || 1)}</div><div>${esc(factShort(curInd, a))}</div><button type="button" class="btn btn-primary btn-small" data-area="${a.id}">この町で見る →</button>`
-          ).openOn(dataMap);
-        }),
-      }).addTo(dataMap);
-      dataMap.fitBounds(dataLayer.getBounds(), { padding: [10, 10] });
-      $("#data-map").addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-area]");
-        if (b) selectArea(b.dataset.area);
-      });
-    }
-    setTimeout(() => dataMap.invalidateSize(), 60);
-    paintDataMap();
-  }
-  function paintDataMap() {
-    const m = MON_BY_ID[curInd];
-    const ind = OPEN_DATA.indicators[curInd];
-    if (dataLayer) {
-      dataLayer.setStyle((f) => {
-        const met = AREA_BY_ID[f.properties.id]?.metrics[curInd];
-        const s = curInd === "issue_tsunami" && met?.value <= 0 ? 0 : met?.stars;
-        return { fillColor: colorFor(s), weight: 0.6, color: "#ffffff", fillOpacity: 0.78 };
-      });
-    }
-    $("#map-legend").innerHTML = `<div><b>${esc(m.name)}</b> のつよさ</div><div class="scale">${RAMP.map((c) => `<i style="background:${c}"></i>`).join("")}</div><div class="ends"><span>弱い</span><span>強い</span></div>`;
-    const ranked = [...AREAS].filter((a) => a.population >= 50).sort((x, y) => (y.metrics[curInd].rank - x.metrics[curInd].rank) || (y.population - x.population)).slice(0, 10);
-    $("#map-ranking").innerHTML = ranked.map((a) =>
-      `<li><button type="button" data-area="${a.id}"><span class="no-furi">${esc(a.name)}</span><span class="val">${esc(valueLabel(curInd, a.metrics[curInd].value))}</span></button></li>`).join("");
-    $("#map-source").textContent = `データ：${ind.label}（${ind.source}）。人口50人以上の町で比較。${OPEN_DATA.areaSource}`;
-    const s = OPEN_DATA.cityStats;
-    const stat = {
-      issue_bus: [[fmt(s.busZeroPop), "人", "歩いて5分以内にバスが来ない町にすむ人"]],
-      issue_tsunami: [[fmt(Math.round(s.floodPop / 1000) / 10), "万人", "町の半分以上が津波で浸水する想定の町にすむ人"], [fmt(Math.round(s.floodDeepPop / 1000) / 10), "万人", "平均の浸水の深さが2m以上の町にすむ人"]],
-      issue_shelter: [[fmt(s.shelterFarPop), "人", "避難所まで1km以上の町にすむ人"]],
-      issue_medical: [[fmt(s.clinicFarPop), "人", "病院・診療所まで2km以上の町にすむ人"]],
-    }[curInd] || [];
-    const common = [[fmt(Math.round(s.population / 1000) / 10), "万人", "徳島市の人口（2020年）"], [Math.round(s.elderlyRate * 100), "%", "65歳以上の人の割合"]];
-    $("#map-stats").innerHTML = [...stat, ...common].slice(0, 4).map(([n, u, l]) =>
-      `<div class="stat"><div class="stat-num">${n}<small>${u}</small></div><div class="stat-label">${l}</div></div>`).join("");
+    const el = $("#data-map");
+    if (!el) return;
+    const map = baseMap(el);
+    const geo = await loadGeo();
+    let ind = $("#ind-sel").value;
+    const style = (f) => {
+      const met = AREA_BY_ID[f.properties.id]?.metrics[ind];
+      const s = ind === "issue_tsunami" && !(met?.value > 0) ? 0 : met?.stars || 0;
+      return { color: "#22253A", weight: 0.5, fillColor: s ? RAMP[s - 1] : "#EEEEEE", fillOpacity: 0.8 };
+    };
+    const layer = L.geoJSON(geo, {
+      style,
+      onEachFeature: (f, l) => {
+        l.on("click", (e) => {
+          const x = AREA_BY_ID[f.properties.id];
+          if (!x) return;
+          L.popup().setLatLng(e.latlng).setContent(`<b>${esc(x.name)}</b><br>${esc(valueLabel(ind, x.metrics[ind].value))}<br><button type="button" data-area="${x.id}" style="margin-top:6px;min-height:36px;border-radius:8px;border:2px solid #22253A;background:#FFC93C;font-weight:900;padding:0 10px">この町で冒険する</button>`).openOn(map);
+        });
+      },
+    }).addTo(map);
+    map.fitBounds(layer.getBounds(), { padding: [10, 10] });
+    const paint = () => {
+      layer.setStyle(style);
+      $("#legend").innerHTML = `悩みが小さい ${RAMP.map((c) => `<i style="background:${c}"></i>`).join("")} 大きい　<i style="background:#EEEEEE"></i> 該当なし`;
+      $("#ind-src").textContent = `データ：${OD.indicators[ind].label}／${OD.indicators[ind].source}`;
+    };
+    $("#ind-sel").addEventListener("change", (e) => { ind = e.target.value; paint(); });
+    paint();
   }
 
-  // ==================== せんきょ ====================
-  function renderElection() {
-    const el = $("#election-body");
-    if (el.dataset.done) return;
-    el.dataset.done = "1";
-    el.innerHTML = `
-      <h2 class="page-title">${esc(ELECTION.title)}</h2>
-      <p class="section-lead">${esc(ELECTION.date)} 投票。${esc(ELECTION.note)}<br><span class="source">出典：${srcLink(ELECTION.noteSrc)}</span></p>
-      ${ELECTION.candidates.map((c) => `
-        <div class="card cand-card">
-          <div class="cand-head"><span class="cand-dot no-furi" style="background:${c.color}">${esc(c.name[0])}</span><span class="cand-name">${esc(c.name)}${c.elected ? "（当選）" : ""}<small class="no-furi">${esc(c.kana)}</small></span></div>
-          <p style="margin:0;font-size:14px">${esc(c.profile)}</p>
-          <ul class="pledge-list">${c.pledges.map((p) => `<li>${esc(p.title)} <span class="src-ref">［${p.src === "koho" ? "選挙公報の要約" : "報道"}］</span></li>`).join("")}</ul>
-        </div>`).join("")}
-      <p class="source">公約の出典：${srcLink("koho")}／${srcLink("kokumin")}。候補者の経歴：${srcLink("go2senkyo")}</p>
-      ${electionResultHtml()}
-      ${turnoutHtml()}
-      <div class="card" style="margin-top:14px">
-        <h3>どうして過去の選挙を使うの？</h3>
-        <p style="margin:0">本当にあった選挙なら、「公約に書いてあったこと」と「町のデータ」をくらべられます。次の選挙のとき、同じように公約を読めるようになるための練習です。</p>
-      </div>`;
-  }
-
-  // ==================== その他 ====================
+  // ==================== 操作 ====================
   let toastTimer = null;
   function toast(msg) {
     const t = $("#toast");
-    t.textContent = msg;
-    t.hidden = false;
+    t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (t.hidden = true), 2200);
+    toastTimer = setTimeout(() => (t.hidden = true), 2400);
   }
-  function renderSources() {
-    const items = Object.values(OPEN_DATA.indicators).map((i) => i.source);
-    items.push(OPEN_DATA.areaSource);
-    items.push("年齢別人口：e-Stat 国勢調査2020 小地域集計（年齢5歳階級）");
-    items.push(`選挙：${SOURCES.turnout2020.label}`);
-    $("#guide-sources").innerHTML = [...new Set(items)].map((s) => `<li>${esc(s)}</li>`).join("");
+  async function share() {
+    const score = tally();
+    const best = Math.max(0, ...Object.values(score));
+    const top = (EL?.candidates || []).filter((c) => score[c.id] === best && best > 0);
+    const blanks = collectedMons().filter((m) => state.battles[m.id] === "blank").length;
+    const text = `せんきょのちから：${area()?.name || CITY.name}で悩みモンスター${state.collected.length}体と戦ったよ。${top.length === 1 ? `いちばん一緒に戦えたのは${top[0].name}さん。` : ""}${blanks ? `だれも倒せない悩みが${blanks}体あった。` : ""}`;
+    const url = location.origin + location.pathname + `?city=${CITY.code}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "せんきょのちから", text, url });
+      else { await navigator.clipboard.writeText(`${text} ${url}`); toast("結果をコピーしました"); }
+    } catch { /* キャンセル */ }
   }
   function applyFuri() {
     document.body.classList.toggle("furi-off", !state.furi);
-    $("#furi-toggle").setAttribute("aria-pressed", state.furi);
+    $("#furi-toggle").setAttribute("aria-pressed", String(state.furi));
   }
 
   function bind() {
     document.addEventListener("click", (e) => {
-      const goBtn = e.target.closest("[data-go]");
-      if (goBtn) {
-        go(goBtn.dataset.go);
-        if (goBtn.dataset.go === "town" && goBtn.classList.contains("brand") && !state.areaId) showTownSub("start");
-        return;
+      if (e.target.closest("[data-stop]")) return; // 「くわしく」を開いても、技を選んだことにしない
+      const nav = e.target.closest("[data-nav]");
+      if (nav) {
+        const to = nav.dataset.nav;
+        if (!SCREENS[to]) return;
+        if (["walk", "battle", "result", "answer"].includes(to) && !area()) return show("start");
+        if (to === "answer" && !EL) return show("result");
+        return show(to);
       }
-      const mon = e.target.closest(".monster[data-mon]");
-      if (mon) return openMonster(mon.dataset.mon);
-      if (e.target.closest("#pick-btn")) return togglePick(e.target.closest("#pick-btn").dataset.mon);
-      if (e.target.closest("[data-close]")) return closeSheet();
-      const rank = e.target.closest("#map-ranking button[data-area]");
-      if (rank) return selectArea(rank.dataset.area);
-      if (e.target.closest("#share-btn")) return share();
+      const ar = e.target.closest("[data-area]");
+      if (ar) return selectArea(ar.dataset.area);
+      const pl = e.target.closest(".place[data-place]");
+      if (pl) return walkTo(pl.dataset.place);
+      const act = e.target.closest("[data-act]");
+      if (!act) return;
+      const id = act.dataset.mon;
+      switch (act.dataset.act) {
+        case "collect":
+          if (state.collected.length < MAX_COLLECT && !state.collected.includes(id)) state.collected.push(id);
+          toast("悩みを集めた！");
+          return show("walk");
+        case "uncollect":
+          state.collected = state.collected.filter((x) => x !== id);
+          delete state.battles[id];
+          return show("walk");
+        case "toggle-boss":
+          if (state.collected.includes(id)) { state.collected = state.collected.filter((x) => x !== id); delete state.battles[id]; }
+          else if (state.collected.length < MAX_COLLECT) state.collected.push(id);
+          else toast(`もう${MAX_COLLECT}体集めたよ`);
+          return show("cityhall", { keepScroll: true, focus: false });
+        case "back-walk": return show("walk");
+        case "fight": state.battleIndex = 0; return show("battle");
+        case "choose": {
+          const m = collectedMons()[state.battleIndex];
+          const v = act.dataset.cand;
+          if (state.battles[m.id] === v) delete state.battles[m.id]; else state.battles[m.id] = v;
+          return show("battle", { keepScroll: true, focus: false });
+        }
+        case "next-battle": {
+          const mons = collectedMons();
+          const m = mons[state.battleIndex];
+          if (act.dataset.choice) state.battles[m.id] = act.dataset.choice;
+          if (state.battleIndex < mons.length - 1) { state.battleIndex++; return show("battle"); }
+          return show("result");
+        }
+        case "share": return share();
+        case "restart":
+          Object.assign(state, { collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
+          return show("walk");
+        case "reset":
+          try { localStorage.removeItem(STORE_KEY); } catch { /* */ }
+          Object.assign(state, { areaId: null, collected: [], visited: [], battles: {}, battleIndex: 0, heroAt: null });
+          toast("記録を消しました");
+          return show("start");
+      }
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { if (!$("#sheet").hidden) closeSheet(); else if (!$("#pickmap").hidden) closePickMap(); }
+      const w = e.target.closest && e.target.closest(".waza[data-act]");
+      if (w && e.target === w && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); w.click(); }
+      if (e.key === "Escape" && !$("#pickmap").hidden) closePickMap();
     });
-    $("#town-change").addEventListener("click", () => { showTownSub("start"); setTimeout(() => $("#town-input").focus(), 50); });
-    $("#go-result").addEventListener("click", () => { renderResult(); showTownSub("result"); });
-    $("#result-back").addEventListener("click", () => showTownSub("main"));
     $("#pickmap-close").addEventListener("click", closePickMap);
     $("#furi-toggle").addEventListener("click", () => { state.furi = !state.furi; save(); applyFuri(); });
-    $("#reset-btn").addEventListener("click", () => {
-      localStorage.removeItem(STORE_KEY);
-      state.areaId = null; state.picked = [];
-      toast("消しました");
-      go("town"); showTownSub("start");
-    });
   }
 
   // ==================== はじめる ====================
-  initPicker();
-  bind();
-  renderSources();
-  applyFuri();
-  if (state.areaId && AREA_BY_ID[state.areaId]) { renderTown(); showTownSub("main"); } else showTownSub("start");
+  async function init() {
+    try {
+      await loadScript(`cities/${CITY.code}/opendata.js`);
+      if (CITY.election) await loadScript(`elections/${CITY.election}.js`);
+    } catch (err) {
+      app().innerHTML = `<p class="loading">データを読みこめませんでした（${esc(err.message)}）</p>`;
+      return;
+    }
+    OD = OPEN_DATA;
+    AREAS = OD.areas;
+    AREA_BY_ID = Object.fromEntries(AREAS.map((x) => [x.id, x]));
+    EL = typeof ELECTION !== "undefined" && ELECTION.cityCode === CITY.code ? ELECTION : null;
+    MONS = [
+      ...AREA_MONSTERS.filter((m) => OD.indicators[m.id]).map((m) => ({ ...m, kind: "area" })),
+      ...((EL && EL.bosses) || []).map((b) => ({ ...b, kind: "boss", place: "cityhall" })),
+    ];
+    MON_BY_ID = Object.fromEntries(MONS.map((m) => [m.id, m]));
+    PLEDGES = {};
+    (EL?.candidates || []).forEach((c) => c.pledges.forEach((p) => (PLEDGES[p.id] = { ...p, cand: c })));
+    $("#brand-city").textContent = `${CITY.pref} ${CITY.name}版`;
+    load();
+    state.collected = state.collected.filter((id) => MON_BY_ID[id]);
+    if (state.areaId && !AREA_BY_ID[state.areaId]) state.areaId = null;
+    applyFuri();
+    bind();
+    let to = state.areaId && ["walk", "battle", "result", "answer"].includes(state.screen) ? state.screen : "start";
+    if (to !== "walk" && to !== "start" && !state.collected.length) to = "walk";
+    if (to === "answer" && !EL) to = "result";
+    show(to, { focus: false });
+  }
+  init();
 })();

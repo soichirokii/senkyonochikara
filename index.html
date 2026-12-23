@@ -3,208 +3,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>せんきょのちから｜徳島市の悩みモンスターと公約をくらべよう</title>
-  <meta name="description" content="自分の町の困りごとをオープンデータで「モンスター」にして、過去の選挙の公約とくらべる、主権者教育のためのWebアプリ（徳島市版）">
-  <meta name="theme-color" content="#1e1b4b">
+  <title>せんきょのちから｜町を歩いて悩みモンスターと出会い、候補者の公約で戦おう</title>
+  <meta name="description" content="自分の町の困りごとをオープンデータで「悩みモンスター」にして、選挙の候補者の公約（技）で戦う、中高生のための主権者教育Webアプリ。">
+  <meta name="theme-color" content="#FFF7E8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header class="topbar">
-    <button class="brand" type="button" data-go="town" aria-label="はじめにもどる">
-      <span class="brand-mark" aria-hidden="true">⚔️</span>
-      <span class="brand-text"><span class="brand-title">せんきょのちから</span><span class="brand-sub no-furi">徳島市版</span></span>
+<body class="furi-off">
+  <header class="bar">
+    <button class="brand" type="button" data-nav="start" aria-label="はじめにもどる">
+      <span class="brand-title">せんきょのちから</span>
+      <span class="brand-city no-furi" id="brand-city"></span>
     </button>
-    <nav class="topnav" aria-label="メニュー（PC）">
-      <button type="button" class="topnav-btn is-active" data-go="town">まち</button>
-      <button type="button" class="topnav-btn" data-go="map">データ</button>
-      <button type="button" class="topnav-btn" data-go="election">せんきょ</button>
-      <button type="button" class="topnav-btn" data-go="guide">つかいかた</button>
-    </nav>
-    <button id="furi-toggle" class="furi-toggle" type="button" aria-pressed="true" title="漢字にふりがなをつける">
-      <span class="furi-icon" aria-hidden="true">あ</span><span class="furi-label">ふりがな</span>
-    </button>
+    <div class="bar-actions">
+      <button type="button" class="bar-btn" data-nav="data">データ</button>
+      <button id="furi-toggle" class="bar-btn" type="button" aria-pressed="false" title="漢字にふりがなをつける">ふりがな</button>
+    </div>
   </header>
 
-  <main id="main">
-    <!-- ================= まち ================= -->
-    <section id="view-town" class="view is-active" aria-label="まち">
-      <div id="town-start" class="wrap">
-        <div class="hero">
-          <p class="hero-kicker">徳島市 × オープンデータ × 2024年市長選挙</p>
-          <h1 class="hero-title">あなたの町の<br><span class="hl">悩みモンスター</span>を<br>見つけよう</h1>
-          <p class="hero-lead">町の困りごとを、国や市が公開しているデータでしらべて「モンスター」にしました。そのモンスターを、選挙の候補者はたおそうとしていたかな？</p>
-        </div>
-
-        <ol class="steps" aria-label="あそびかた">
-          <li><span class="step-no">1</span><span>町をえらぶ</span></li>
-          <li><span class="step-no">2</span><span>モンスターを見る</span></li>
-          <li><span class="step-no">3</span><span>公約とくらべる</span></li>
-        </ol>
-
-        <div class="picker card">
-          <label for="town-input" class="picker-label">あなたの町は？</label>
-          <div class="search">
-            <span class="search-icon" aria-hidden="true">🔍</span>
-            <input id="town-input" type="search" inputmode="search" autocomplete="off" placeholder="町の名前（例：川内町、一番町）" aria-describedby="town-hint" aria-controls="town-suggest">
-          </div>
-          <ul id="town-suggest" class="suggest no-furi" role="listbox" hidden></ul>
-          <p id="town-hint" class="hint">名前や住所は入れません。町の名前だけでOK。</p>
-          <div class="picker-actions">
-            <button type="button" class="btn btn-outline" id="pick-map-btn">🗺️ 地図でえらぶ</button>
-            <button type="button" class="btn btn-outline" id="pick-geo-btn">📍 いまいる場所</button>
-          </div>
-          <p class="sample">ためしに：<span id="sample-towns" class="no-furi"></span></p>
-        </div>
-
-        <div class="intro-stats" id="intro-stats"></div>
-      </div>
-
-      <div id="town-main" class="wrap" hidden>
-        <div class="town-head card">
-          <div class="town-head-row">
-            <div>
-              <p class="town-kicker">あなたの町</p>
-              <h2 id="town-name" class="town-name no-furi"></h2>
-            </div>
-            <button type="button" class="btn btn-small btn-ghost" id="town-change">町をかえる</button>
-          </div>
-          <div id="town-chips" class="chips"></div>
-        </div>
-
-        <h3 class="section-title"><span class="section-icon" aria-hidden="true">👾</span>この町の悩みモンスター</h3>
-        <p class="section-lead">データで強さが決まります。タップすると、くわしいデータと公約が見られるよ。</p>
-        <div id="area-monsters" class="monster-list"></div>
-
-        <h3 class="section-title"><span class="section-icon" aria-hidden="true">🏰</span>徳島市ぜんたいのボス</h3>
-        <p class="section-lead">町に関係なく、市ぜんたいで話題になった悩みです。</p>
-        <div id="city-monsters" class="monster-list"></div>
-
-        <div class="next-box">
-          <div class="next-box-inner">
-            <p class="next-count"><strong id="picked-count">0</strong> こ「たおしたい」にえらんだよ</p>
-            <button type="button" class="btn btn-primary" id="go-result">まとめを見る →</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="town-result" class="wrap" hidden>
-        <button type="button" class="back-link" id="result-back">← モンスターにもどる</button>
-        <h2 class="page-title">まとめ</h2>
-        <div id="result-body"></div>
-      </div>
-    </section>
-
-    <!-- ================= データ ================= -->
-    <section id="view-map" class="view" aria-label="データマップ">
-      <div class="wrap">
-        <h2 class="page-title">データで見る徳島市</h2>
-        <p class="section-lead">色がこいところほど、その悩みが大きい町です。町をタップしてみよう。</p>
-        <div id="map-chips" class="seg" role="tablist" aria-label="しらべる悩み"></div>
-      </div>
-      <div class="map-box">
-        <div id="data-map" class="data-map" aria-label="徳島市の地図"></div>
-        <div class="map-legend" id="map-legend"></div>
-      </div>
-      <div class="wrap">
-        <div id="map-stats" class="stat-grid"></div>
-        <h3 class="section-title">この悩みが大きい町 トップ10</h3>
-        <ol id="map-ranking" class="ranking"></ol>
-        <p class="source" id="map-source"></p>
-      </div>
-    </section>
-
-    <!-- ================= せんきょ ================= -->
-    <section id="view-election" class="view" aria-label="せんきょ">
-      <div class="wrap" id="election-body"></div>
-    </section>
-
-    <!-- ================= つかいかた ================= -->
-    <section id="view-guide" class="view" aria-label="つかいかた">
-      <div class="wrap guide">
-        <h2 class="page-title">つかいかた</h2>
-
-        <div class="card">
-          <h3>このアプリについて</h3>
-          <p>「せんきょのちから」は、自分の町の困りごとを<strong>オープンデータ</strong>で見える化し、<strong>実際にあった選挙の公約</strong>とくらべることで、「選挙は自分の生活とつながっている」と感じてもらうための教材です。小学校高学年から大人まで、同じ画面で使えます。</p>
-          <ul class="dot-list">
-            <li>特定の候補者や政党を応援するものではありません。</li>
-            <li>名前や住所など、個人の情報は入れません（町の名前だけ）。</li>
-            <li>えらんだ悩みは、この端末の中だけに保存されます。</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>授業での使い方（45分の例）</h3>
-          <ol class="flow">
-            <li><span class="flow-time">5分</span><div><strong>導入</strong>：「徳島市長選挙で、20代前半の投票率はどれくらい？」とクイズ。（答え：2020年は約2割）</div></li>
-            <li><span class="flow-time">10分</span><div><strong>自分の町を調べる</strong>：一人1台の端末で自分の町をえらび、モンスターを見る。</div></li>
-            <li><span class="flow-time">10分</span><div><strong>たおしたい悩みをえらぶ</strong>：家族の話を思い出しながら。友だちとくらべる。</div></li>
-            <li><span class="flow-time">15分</span><div><strong>公約とくらべる</strong>：まとめ画面で、どの候補がどの悩みにこたえていたか、<strong>だれもふれていない悩み</strong>は何かを話し合う。</div></li>
-            <li><span class="flow-time">5分</span><div><strong>ふりかえり</strong>：「次の選挙で候補者に聞きたいこと」を1つ書く。</div></li>
-          </ol>
-          <p class="hint">ねらい：「どの候補が正しいか」ではなく、「公約を自分の生活とつなげて読む力」をそだてること。</p>
-        </div>
-
-        <div class="card">
-          <h3>使っているオープンデータ</h3>
-          <ul id="guide-sources" class="source-list"></ul>
-        </div>
-
-        <div class="card">
-          <h3>データの注意点</h3>
-          <ul class="dot-list">
-            <li>バスの便数は、時刻表のオープンデータ（GTFS）がある路線だけです。JRの列車やタクシーは入っていません。</li>
-            <li>距離は、地区の中の何か所かから施設までの<strong>直線距離</strong>の平均です。実際に歩く道のりはもっと長くなります。</li>
-            <li>避難所は2012年、津波浸水想定は2016年のデータです。最新の情報は市や県のホームページで確認してください。</li>
-            <li>公約は、選挙公報の見出しの要約と報道から作っています。くわしい中身は選挙公報や候補者の発信で確かめてください。</li>
-            <li>モンスターの強さ（★）は、徳島市の中でくらべた順位です。</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>作品について</h3>
-          <p>アーバンデータチャレンジ2026 応募作品。コードは <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> で公開しています。データの作り方（再現手順）は <code>tools/build_tokushima.sh</code> にあります。</p>
-          <p>地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院タイル</a>／<a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a></p>
-          <button type="button" class="btn btn-ghost btn-small" id="reset-btn">保存した内容を消す</button>
-        </div>
-      </div>
-    </section>
+  <main id="app" class="app" aria-live="polite">
+    <p class="loading">読みこみ中…</p>
   </main>
 
-  <nav class="tabbar" aria-label="メニュー">
-    <button type="button" class="tab is-active" data-go="town"><span class="tab-icon" aria-hidden="true">🏠</span><span>まち</span></button>
-    <button type="button" class="tab" data-go="map"><span class="tab-icon" aria-hidden="true">🗺️</span><span>データ</span></button>
-    <button type="button" class="tab" data-go="election"><span class="tab-icon" aria-hidden="true">🗳️</span><span>せんきょ</span></button>
-    <button type="button" class="tab" data-go="guide"><span class="tab-icon" aria-hidden="true">📖</span><span>つかいかた</span></button>
-  </nav>
-
-  <div id="sheet" class="sheet" hidden>
-    <div class="sheet-backdrop" data-close></div>
-    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <button type="button" class="sheet-close" data-close aria-label="とじる">✕</button>
-      <div id="sheet-body" class="sheet-body"></div>
+  <!-- 地図で町を選ぶ -->
+  <div id="pickmap" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="pickmap-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="pickmap-title">地図で町を選ぶ</h2>
+        <button type="button" class="icon-btn" id="pickmap-close" aria-label="閉じる">✕</button>
+      </div>
+      <p class="modal-note">自分の家の近くをタップしてね（家の場所は保存しません）</p>
+      <div id="pick-map" class="leaf"></div>
     </div>
   </div>
 
-  <div id="pickmap" class="pickmap" hidden>
-    <div class="pickmap-bar">
-      <strong>地図をタップして町をえらんでね</strong>
-      <button type="button" class="btn btn-small btn-ghost" id="pickmap-close">やめる</button>
-    </div>
-    <div id="pick-map" class="pick-map"></div>
-  </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="loading">このアプリは JavaScript を使います。</p></noscript>
 
   <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="cities.js"></script>
+  <script src="monsters.js"></script>
   <script src="sprites.js"></script>
-  <script src="data.js"></script>
-  <script src="opendata.js"></script>
-  <script src="app.js"></script>
+  <script src="townart.js"></script>
   <script src="furigana.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
