@@ -135,6 +135,12 @@
       <h1>町を歩いて、<br>悩みモンスターに<br>出会おう</h1>
       <div class="start-sprites">${spriteHtml("wave_blue")}${spriteHtml("slime_blue")}${spriteHtml("mimic_gold")}</div>
     </div>
+    <ol class="how pad" aria-label="遊び方">
+      <li><b>1</b><span>町を歩いて<br>悩みを集める</span></li>
+      <li><b>2</b><span>公約の技で<br>戦う</span></li>
+      <li><b>3</b><span>実際の選挙と<br>答え合わせ</span></li>
+    </ol>
+    <p class="center tiny mut" style="margin:6px 0 0">1回 5〜10分・登録なし</p>
     <div class="pad mt20"><div class="win">
       <label for="town-input" style="display:block;font-size:17px;font-weight:900">どの町を冒険する？</label>
       <input id="town-input" class="town-input" type="search" autocomplete="off" placeholder="町の名前（例：${esc(samples[0]?.name || "一番町")}）" aria-controls="town-suggest">
