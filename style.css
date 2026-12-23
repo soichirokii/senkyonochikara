@@ -256,3 +256,6 @@ details.why p { margin: 6px 0 0; line-height: 1.6; }
   .side-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .side-links .bar-btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
 }
+.cmp-grid.many { grid-template-columns: 1fr; gap: 14px; }
+.cmp-grid.many .cmp-head { min-height: 0; }
+.cmp-grid.many .cmp-col { gap: 6px; }

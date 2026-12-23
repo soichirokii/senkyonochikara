@@ -36,11 +36,11 @@ PY
 
 # 4) 国土数値情報（都道府県ごと）：医療機関・福祉施設・学校・避難施設・津波浸水想定（津波は、ない県もある）
 for u in P04/P04-20/P04-20_${PREF}_GML.zip P14/P14-21/P14-21_${PREF}_GML.zip P29/P29-21/P29-21_${PREF}_GML.zip P20/P20-12/P20-12_${PREF}_GML.zip; do
-  z=$(basename "$u"); [ -f "$K/$z" ] || curl -sfL -o "$K/$z" "https://nlftp.mlit.go.jp/ksj/gml/data/$u"; unzip -o -q "$K/$z" -d "$K/x_${z%.zip}"
+  z=$(basename "$u"); [ -f "$K/$z" ] || curl -sfL -o "$K/$z" "https://nlftp.mlit.go.jp/ksj/gml/data/$u"; { unzip -o -q "$K/$z" -d "$K/x_${z%.zip}" || [ $? -eq 1 ]; }  # 1 は警告だけ（続ける）
 done
 for v in A40-23 A40-20 A40-16; do
   z="${v}_${PREF}_GML.zip"
-  if [ -f "$K/$z" ] || curl -sfL -o "$K/$z" "https://nlftp.mlit.go.jp/ksj/gml/data/A40/$v/$z"; then unzip -o -q "$K/$z" -d "$K/x_${z%.zip}" && break; fi
+  if [ -f "$K/$z" ] || curl -sfL -o "$K/$z" "https://nlftp.mlit.go.jp/ksj/gml/data/A40/$v/$z"; then { unzip -o -q "$K/$z" -d "$K/x_${z%.zip}" || [ $? -eq 1 ]; } && break; fi
   rm -f "$K/$z"
 done
 

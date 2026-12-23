@@ -23,7 +23,7 @@ def main():
     monsters = {m["id"]: m for m in load_js_const(os.path.join(ROOT, "monsters.js"), "AREA_MONSTERS")}
     for c in cities:
         od = load_js_const(os.path.join(ROOT, "cities", c["code"], "opendata.js"), "OPEN_DATA")
-        inds = list(od["indicators"].keys())
+        inds = [k for k in od["indicators"] if k not in c.get("skip", [])]  # データが足りない指標は出さない
         path = os.path.join(OUT, f"{c['code']}_areas.csv")
         with open(path, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)

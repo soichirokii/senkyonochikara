@@ -355,9 +355,9 @@
     const fit = best.relation === "direct" ? ["ぴったり", c.soft, c.color] : ["少し関係", "#F3F1EC", "#585C74"];
     const eff = best.p.effect
       ? `<div class="waza-eff" style="background:${c.soft}"><b style="color:${c.color}">→</b><span>${esc(best.p.effect)}</span></div>`
-      : `<div class="waza-eff unknown"><b>？</b><span>具体的に何をするかは、見出しには書かれていない</span></div>`;
+      : `<div class="waza-eff unknown"><b>？</b><span>具体的に何をするかは、書かれていない</span></div>`;
     const more = hits.slice(1).map((h) => h.p.plain);
-    const on = chosen === c.id || chosen === "both";
+    const on = picked(chosen).includes(c.id);
     return `<div class="waza" role="button" tabindex="0" data-act="choose" data-cand="${c.id}" aria-pressed="${on}">
       <span class="waza-check">✓ 選んだ</span>
       <div class="waza-head"><span class="avatar no-furi" style="background:${c.color}">${esc(c.initial)}</span><span class="waza-who">${esc(c.short)}さんの技</span><span class="chip" style="background:${fit[1]};color:${fit[2]}">${fit[0]}</span></div>
@@ -395,25 +395,27 @@
       <div class="grow"></div><div class="actions"><button type="button" class="btn" data-act="next-battle" data-choice="blank">${nextLabel}</button></div>`;
     }
     return `${foeHtml(m, i, mons.length)}
-    <div class="q">どっちの技が効くと思う？</div>
+    <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">技は、選挙公報の見出しなどを、意味を変えずにやさしい言葉にしたものです。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
+    <p class="pad tiny mt12">技は、選挙公報などを、意味を変えずにやさしい言葉にしたものです。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
-      ${any.length > 1 ? `<div class="btn-row"><button type="button" class="btn white" data-act="choose" data-cand="both" aria-pressed="${chosen === "both"}">${chosen === "both" ? "✓ " : ""}どっちも効く</button><button type="button" class="btn" data-act="next-battle"${chosen ? "" : " disabled"}>決定</button></div>`
-        : `<button type="button" class="btn" data-act="next-battle"${chosen ? "" : " disabled"}>決定</button>`}
+      <button type="button" class="btn" data-act="next-battle"${picked(chosen).length || chosen === "none" ? "" : " disabled"}>決定</button>
       <button type="button" class="link-btn" data-act="choose" data-cand="none">${chosen === "none" ? "✓ " : ""}どれも効かないと思う</button>
     </div>`;
   };
 
   // ---------- ⑤ 結果 ----------
+  /** 選んだ候補者のid（何人でも選べる）。古い保存の "both" は全員として読む */
+  function picked(v) {
+    const ids = (EL?.candidates || []).map((c) => c.id);
+    if (Array.isArray(v)) return v.filter((x) => ids.includes(x));
+    if (v === "both") return ids;
+    return ids.includes(v) ? [v] : [];
+  }
   function tally() {
     const score = Object.fromEntries((EL?.candidates || []).map((c) => [c.id, 0]));
-    for (const m of collectedMons()) {
-      const ch = state.battles[m.id];
-      if (ch === "both") Object.keys(score).forEach((k) => score[k]++);
-      else if (score[ch] != null) score[ch]++;
-    }
+    for (const m of collectedMons()) for (const id of picked(state.battles[m.id])) score[id]++;
     return score;
   }
   const ASK = {
@@ -443,10 +445,10 @@
     const blanks = mons.filter((m) => state.battles[m.id] === "blank");
     const rows = mons.map((m) => {
       const ch = state.battles[m.id];
-      const c = cands.find((x) => x.id === ch);
+      const ps = picked(ch).map((id) => cands.find((x) => x.id === id));
       let chip;
-      if (c) chip = `<span class="chip" style="background:${c.soft};color:${c.color}">${esc(c.short)}さんの技</span>`;
-      else if (ch === "both") chip = `<span class="chip" style="background:#F3F1EC;color:#22253A">2人の技</span>`;
+      if (ps.length === 1) chip = `<span class="chip" style="background:${ps[0].soft};color:${ps[0].color}">${esc(ps[0].short)}さんの技</span>`;
+      else if (ps.length > 1) chip = `<span class="chip" style="background:#F3F1EC;color:#22253A">${ps.length === cands.length ? `${cands.length}人とも` : ps.map((c) => esc(c.short)).join("・")}の技</span>`;
       else if (ch === "blank") chip = `<span class="chip" style="background:var(--ds);color:var(--danger)">だれも倒せない</span>`;
       else if (ch === "none") chip = `<span class="chip" style="background:#F3F1EC;color:#585C74">効かないと思った</span>`;
       else chip = `<span class="chip" style="background:#F3F1EC;color:#585C74">—</span>`;
@@ -463,7 +465,7 @@
     <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、公約の見出しを比べた結果です。</p>
     <div class="grow"></div>
     <div class="actions">
-      ${EL ? `<button type="button" class="btn" data-nav="compare">2人の公約を並べて見る</button>` : ""}
+      ${EL ? `<button type="button" class="btn" data-nav="compare">${EL.candidates.length}人の公約を並べて見る</button>` : ""}
       ${typeof SURVEY_URL === "string" && SURVEY_URL ? `<a class="btn white" href="${esc(SURVEY_URL)}" target="_blank" rel="noopener">アンケートに答える（1分）</a>` : ""}
       <button type="button" class="btn white" data-act="share">結果をシェア</button>
       <button type="button" class="link-btn" data-act="restart">もう一度、町を歩く</button>
@@ -516,10 +518,10 @@
     </div>`;
     const opts = [...EL.candidates.map((c) => [c.id, `${c.short}さん`, c.color]), ["undecided", "まだ決められない", "#585C74"]];
     return `
-    <div style="padding:22px 18px 0"><div class="kicker">${esc(EL.title)}</div><h1 class="title" style="margin-top:4px">2人の公約を<br>並べて見よう</h1>
+    <div style="padding:22px 18px 0"><div class="kicker">${esc(EL.title)}</div><h1 class="title" style="margin-top:4px">${EL.candidates.length}人の公約を<br>並べて見よう</h1>
       <p class="small mut" style="margin:6px 0 0">色がついているのは、あなたが集めた悩みに関係する公約です。</p></div>
-    <div class="pad mt12"><div class="cmp-grid">${EL.candidates.map(col).join("")}</div></div>
-    ${(() => { const none = collectedMons().filter((m) => !(EL.answers[m.id] || []).length); return none.length ? `<div class="pad mt12"><div class="win small" style="border-color:var(--danger)"><b style="color:var(--danger)">どちらの公約にもない、あなたの悩み：</b>${none.map((m) => esc(m.worry)).join("、")}</div></div>` : ""; })()}
+    <div class="pad mt12"><div class="cmp-grid${EL.candidates.length > 2 ? " many" : ""}">${EL.candidates.map(col).join("")}</div></div>
+    ${(() => { const none = collectedMons().filter((m) => !(EL.answers[m.id] || []).length); return none.length ? `<div class="pad mt12"><div class="win small" style="border-color:var(--danger)"><b style="color:var(--danger)">${EL.candidates.length > 2 ? "だれの" : "どちらの"}公約にもない、あなたの悩み：</b>${none.map((m) => esc(m.worry)).join("、")}</div></div>` : ""; })()}
     ${EL.infoNote ? `<p class="pad tiny mut mt8">${esc(EL.infoNote)}</p>` : ""}
     <div class="pad mt16"><div class="win" style="background:var(--ys)"><div style="font-weight:900;font-size:17px">あなたなら、だれに投票したい？</div>
       <p class="small" style="margin:4px 0 10px">正解はありません。だれにも送られず、このスマホの中だけに残ります。</p>
@@ -570,6 +572,7 @@
       <div id="data-map" class="leaf mt8"></div>
       <div class="legend" id="legend"></div>
       <p class="src" id="ind-src"></p>
+      ${CITY.dataNote ? `<div class="win small mt8" style="background:var(--ys)"><b>データの空白：</b>${esc(CITY.dataNote)}</div>` : ""}
     </div>
     <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0）</div>
       <ul class="dl">
@@ -586,7 +589,7 @@
     <div class="pad mt12"><div class="win" style="line-height:1.8">
       <p style="margin:0"><b>ねらい</b>：公約や候補者のまとめは、難しい言葉の羅列になりがちです。このアプリは逆に、<b>自分の町の困りごとから、候補者が何を言っているかを知る</b>ための教材です。中高生が1人で、約5分で最後まで遊べます。</p>
       <p><b>データ</b>：悩みの強さは、国勢調査・国土数値情報・バスの時刻表（GTFS）など、全国共通のオープンデータから町丁目ごとに計算しています。だから、ほかの市町村でも同じ方法で作れます。</p>
-      <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報の見出しなどを、意味を変えずにやさしい言葉にしています。見出しから中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
+      <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報などを、意味を変えずにやさしい言葉にしています。中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
       <p style="margin-bottom:0"><b>授業で使うには</b>：次の選挙の候補者の公約を、決まった形のファイルに入れると、その選挙で遊べます。作り方は <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> にあります。</p>
       <p style="margin-bottom:0"><a href="teacher.html" target="_blank" rel="noopener"><b>授業の進め方（50分）とワークシート</b></a></p>
     </div></div>
@@ -728,7 +731,12 @@
         case "choose": {
           const m = collectedMons()[state.battleIndex];
           const v = act.dataset.cand;
-          if (state.battles[m.id] === v) delete state.battles[m.id]; else state.battles[m.id] = v;
+          if (v === "none") { if (state.battles[m.id] === "none") delete state.battles[m.id]; else state.battles[m.id] = "none"; }
+          else {
+            const cur = picked(state.battles[m.id]);
+            const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+            if (next.length) state.battles[m.id] = next; else delete state.battles[m.id];
+          }
           return show("battle", { keepScroll: true, focus: false });
         }
         case "next-battle": {
@@ -778,6 +786,8 @@
     AREAS = OD.areas;
     AREA_BY_ID = Object.fromEntries(AREAS.map((x) => [x.id, x]));
     EL = typeof ELECTION !== "undefined" && ELECTION.cityCode === CITY.code ? ELECTION : null;
+    // データが足りず、正しく見せられない指標は使わない（例：バス会社の時刻表がオープンデータになっていない市）
+    for (const id of CITY.skip || []) delete OD.indicators[id];
     MONS = [
       ...AREA_MONSTERS.filter((m) => OD.indicators[m.id]).map((m) => ({ ...m, kind: "area" })),
       ...((EL && EL.bosses) || []).map((b) => ({ ...b, kind: "boss", place: "cityhall" })),
