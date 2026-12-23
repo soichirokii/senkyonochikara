@@ -551,6 +551,7 @@
       <p><b>データ</b>：悩みの強さは、国勢調査・国土数値情報・バスの時刻表（GTFS）など、全国共通のオープンデータから町丁目ごとに計算しています。だから、ほかの市町村でも同じ方法で作れます。</p>
       <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報の見出しなどを、意味を変えずにやさしい言葉にしています。見出しから中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
       <p style="margin-bottom:0"><b>授業で使うには</b>：次の選挙の候補者の公約を、決まった形のファイルに入れると、その選挙で遊べます。作り方は <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> にあります。</p>
+      <p style="margin-bottom:0"><a href="teacher.html" target="_blank" rel="noopener"><b>授業の進め方（50分）とワークシート</b></a></p>
     </div></div>
     <div class="pad mt12"><div class="win"><div class="win-label">使っているデータ</div><ul class="sources">${sourcesList().map((s) => `<li>${s}</li>`).join("")}</ul></div></div>
     <div class="actions"><button type="button" class="btn" data-nav="${state.areaId ? "walk" : "start"}">戻る</button><button type="button" class="link-btn" data-act="reset">記録を消す</button></div>`;

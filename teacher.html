@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先生向けガイド｜せんきょのちから</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #fff; }
+  .doc { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; line-height: 1.8; }
+  .doc h1 { font-size: 26px; } .doc h2 { font-size: 19px; margin-top: 28px; border-left: 6px solid var(--y); padding-left: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { border: 2px solid var(--line); padding: 8px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--ys); white-space: nowrap; }
+  .sheet { page-break-before: always; break-before: page; margin-top: 40px; }
+  .box { border: 2px solid var(--line); border-radius: 10px; min-height: 70px; padding: 8px 12px; margin-top: 6px; }
+  .scale { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .scale span { border: 2px solid var(--line); border-radius: 8px; padding: 2px 10px; }
+  .noprint { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+  @media print { .noprint { display: none; } .doc { padding: 0; } }
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="kicker">せんきょのちから ／ 先生・大人の方へ</div>
+  <h1>授業で使う：自分の町の悩みから、選挙を考える（50分）</h1>
+  <p>対象：中学生・高校生（公民・総合的な探究の時間など）。スマホかタブレットが1人1台あれば使えます。インストールや名前の入力はいりません。</p>
+  <div class="noprint"><a class="btn" style="width:auto" href="./">アプリを開く</a><button type="button" class="btn white" style="width:auto" onclick="print()">印刷する（ワークシート付き）</button></div>
+
+  <h2>ねらい</h2>
+  <ul>
+    <li>自分の町の困りごとを、オープンデータ（国や市が公開しているデータ）で確かめる</li>
+    <li>候補者の公約を「難しい言葉の一覧」ではなく、<b>自分の悩みに効くかどうか</b>で読む</li>
+    <li>だれの公約にもない悩み（<b>公約の空白</b>）に気づき、声を上げる方法を考える</li>
+  </ul>
+
+  <h2>授業の流れ</h2>
+  <table>
+    <tr><th>時間</th><th>すること</th><th>ポイント</th></tr>
+    <tr><td>5分</td><td>ワークシート①：自分の町で困っていることを書く。選挙への興味を5段階で答える</td><td>正解はない。家族のことでもよい</td></tr>
+    <tr><td>15分</td><td>アプリで遊ぶ：町を選ぶ → 町を歩いて悩みを集める → 候補者の技（公約）で戦う → 結果</td><td>1人で最後まで進める。「くわしく・出典」も開いてみる</td></tr>
+    <tr><td>10分</td><td>ワークシート②：近かった候補者、だれも倒せなかった悩みを書く。答え合わせ画面で実際の選挙結果と年代別の投票率を見る</td><td>結果は「正しい候補者」ではないことを確認</td></tr>
+    <tr><td>15分</td><td>グループで話し合う：「なぜ空白の悩みがあるのか」「若い人の投票率が低いと何が起きるか」。候補者への質問を1つ作る</td><td>結果画面の「候補者に聞いてみよう」を使える</td></tr>
+    <tr><td>5分</td><td>ワークシート③：もう一度、選挙への興味を5段階で答える。ふり返り</td><td>前と後の変化を集めると、授業の効果がわかる</td></tr>
+  </table>
+
+  <h2>公平さについて</h2>
+  <ul>
+    <li>公約は、選挙公報の見出しなどを、意味を変えずにやさしい言葉にしたものです。中身が読み取れないものは「？」と表示します。</li>
+    <li>候補者によって資料の量がちがうことがあります。その場合は画面に注意書きを出しています。くわしさのちがいは、公約の良し悪しではありません。</li>
+    <li>授業では、特定の候補者や政党を支持・反対するような指導にならないよう、「どの悩みが大事か」「どう読み取ったか」を中心に扱ってください。</li>
+  </ul>
+
+  <h2>次の選挙で使うには</h2>
+  <p>候補者の公約を決まった形のファイルに入れると、その選挙で遊べます。町のデータは、市町村コードを入れるだけで全国どこでも作れます。手順は <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> にあります。</p>
+
+  <div class="sheet">
+    <div class="kicker">ワークシート　　　年　　組　　番</div>
+    <h1 style="font-size:22px">自分の町の悩みから、選挙を考えよう</h1>
+    <h2>① 遊ぶ前に</h2>
+    <p>自分の町で、困っていること・不便なことは？</p><div class="box"></div>
+    <p>今、選挙に興味がありますか？（○をつける）</p>
+    <div class="scale"><span>1 まったくない</span><span>2</span><span>3</span><span>4</span><span>5 とてもある</span></div>
+    <h2>② 遊んだ後に</h2>
+    <p>集めた悩みと、いちばん一緒に戦えた候補者は？</p><div class="box"></div>
+    <p>だれも倒せなかった悩み（公約の空白）は？　なぜ空白になったと思う？</p><div class="box"></div>
+    <p>次の選挙で、候補者に聞いてみたいことは？</p><div class="box"></div>
+    <h2>③ ふり返り</h2>
+    <p>今、選挙に興味がありますか？（○をつける）</p>
+    <div class="scale"><span>1 まったくない</span><span>2</span><span>3</span><span>4</span><span>5 とてもある</span></div>
+    <p>候補者が言っていることが、遊ぶ前よりわかるようになりましたか？</p>
+    <div class="scale"><span>1 まったく</span><span>2</span><span>3</span><span>4</span><span>5 とても</span></div>
+    <p>気づいたこと・感想</p><div class="box"></div>
+  </div>
+</div>
+</body>
+</html>
