@@ -19,7 +19,7 @@ import csv, json, os, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 AREA_WORRIES = {"バスが少ない": "issue_bus", "津波がこわい": "issue_tsunami", "避難所が遠い": "issue_shelter",
-                "小学校が遠い": "issue_school", "保育所が遠い": "issue_childcare", "病院が遠い": "issue_medical"}
+                "小学校が遠い": "issue_school", "保育所が遠い": "issue_childcare", "病院が遠い": "issue_medical", "通学路の事故が心配": "issue_traffic"}
 PALETTE = ["#1D5FD1", "#C2410C", "#6D28D9", "#BE185D", "#0F5C6E", "#7C4A03"]
 SOFT = {"#1D5FD1": "#E3ECFC", "#C2410C": "#FDEBDD", "#6D28D9": "#EDE7FB", "#BE185D": "#FBE4EF", "#0F5C6E": "#E0F0F3", "#7C4A03": "#F5EADB"}
 

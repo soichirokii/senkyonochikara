@@ -71,12 +71,14 @@
       case "issue_school": return `いちばん近い小学校まで、${distText(v)}。`;
       case "issue_childcare": return `いちばん近い保育所・こども園まで、${distText(v)}。`;
       case "issue_medical": return `いちばん近い病院・診療所まで、${distText(v)}。`;
+      case "issue_traffic": return v > 0 ? `町のまわり（500m以内）で、歩いている人や自転車の子ども・若者（24歳以下）がまきこまれた事故が、${OD.cityStats.trafficYears || "3"}年の間に${fmt(v)}件。` : "町のまわりで、歩いている人や自転車の子ども・若者がまきこまれた事故は、記録にない。";
     }
     return "";
   }
   function valueLabel(id, v) {
     if (id === "issue_bus") return `${fmt(Math.round(v))}便/日`;
     if (id === "issue_tsunami") return v <= 0 ? "なし" : `平均${v.toFixed(1)}m`;
+    if (id === "issue_traffic") return `${fmt(Math.round(v * 10) / 10)}件`;
     return v >= 1000 ? `${(v / 1000).toFixed(1)}km` : `${fmt(Math.round(v))}m`;
   }
   const POWER = ["いない", "とても弱い", "弱い", "ふつう", "強い", "とても強い"];
@@ -431,6 +433,7 @@
     issue_medical: "近くで病院にかかれるようにするために、何をしますか？",
     issue_childcare: "保育所の送り迎えを楽にするために、何をしますか？",
     issue_shelter: "避難所まで安全ににげられるようにするために、何をしますか？",
+    issue_traffic: "通学路で子どもが事故にあわないようにするために、何をしますか？",
   };
   function questionFor(m) {
     const a = area();
@@ -494,6 +497,7 @@
     issue_medical: [(x) => x.metrics.issue_medical.value >= 2000, "人が、病院・診療所まで2km以上の町に住んでいる"],
     issue_childcare: [(x) => x.metrics.issue_childcare.value >= 2000, "人が、保育所まで2km以上の町に住んでいる"],
     issue_shelter: [(x) => x.metrics.issue_shelter.value >= 1000, "人が、避難所まで1km以上の町に住んでいる"],
+    issue_traffic: [(x) => x.metrics.issue_traffic && x.metrics.issue_traffic.value >= 10, "人が、町のまわりで子ども・若者の歩行中・自転車の事故が10件以上（3年間）あった町に住んでいる"],
     issue_tsunami: [(x) => x.flood && x.flood.floodShare >= 0.5, "人が、町の半分以上が津波で浸水する想定の町に住んでいる"],
   };
   function cityGaps() {
@@ -589,7 +593,7 @@
       <p class="mut" style="margin:6px 0 0">古いデータもあります。たとえば避難所の全国データは2012年が最新です。</p></div></div>
     <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0）</div>
       <ul class="dl">
-        <li><a href="opendata/${CITY.code}_areas.csv" download>町ごとの悩み指標（CSV）<small>町丁目 × バス便数・津波・学校/病院/保育所/避難所までの距離・人口</small></a></li>
+        <li><a href="opendata/${CITY.code}_areas.csv" download>町ごとの悩み指標（CSV）<small>町丁目 × バス便数・津波・学校/病院/保育所/避難所までの距離・通学路の事故・人口</small></a></li>
         ${EL ? `<li><a href="opendata/${EL.id}_pledges.csv" download>悩み × 公約の対応表（CSV）<small>${esc(EL.title)}：どの公約がどの悩みにこたえているか</small></a></li>` : ""}
         <li><a href="https://github.com/soichirokii/senkyonochikara/tree/main/opendata" target="_blank" rel="noopener">データの説明・作り方<small>出典・計算方法・ライセンス</small></a></li>
       </ul></div></div>

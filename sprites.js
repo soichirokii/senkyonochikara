@@ -173,6 +173,24 @@ const SPRITES = {
       <rect x="3" y="13" width="10" height="1" fill="#78350f"/>
     </svg>
   `,
+  signal_red: `
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="pixel-svg">
+      <rect x="7" y="12" width="2" height="4" fill="#475569"/>
+      <rect x="2" y="3" width="12" height="9" fill="#334155"/>
+      <rect x="3" y="4" width="10" height="7" fill="#1e293b"/>
+      <rect x="3" y="2" width="10" height="1" fill="#475569"/>
+      <rect x="4" y="5" width="2" height="2" fill="#22c55e"/>
+      <rect x="7" y="5" width="2" height="2" fill="#facc15"/>
+      <rect x="10" y="5" width="2" height="2" fill="#ef4444"/>
+      <rect x="10" y="5" width="1" height="1" fill="#fecaca"/>
+      <rect x="5" y="8" width="2" height="2" fill="#ffffff"/>
+      <rect x="9" y="8" width="2" height="2" fill="#ffffff"/>
+      <rect x="6" y="9" width="1" height="1" fill="#0f172a"/>
+      <rect x="9" y="9" width="1" height="1" fill="#0f172a"/>
+      <rect x="0" y="6" width="2" height="1" fill="#fbbf24"/>
+      <rect x="14" y="6" width="2" height="1" fill="#fbbf24"/>
+    </svg>
+  `,
   bag_heavy: `
     <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="pixel-svg">
       <rect x="6" y="1" width="4" height="1" fill="#7f1d1d"/>

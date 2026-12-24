@@ -71,6 +71,7 @@ const ELECTION = {
     issue_tsunami: [{ pledge: "e_disaster", relation: "direct" }, { pledge: "e_trash", relation: "related" }],
     issue_shelter: [{ pledge: "e_disaster", relation: "direct" }, { pledge: "e_school", relation: "related" }],
     issue_school: [],
+    issue_traffic: [],
     issue_childcare: [{ pledge: "e_hoiku", relation: "related" }, { pledge: "f_hoiku", relation: "related" }],
     issue_medical: [{ pledge: "e_clinic", relation: "related" }, { pledge: "f_medical", relation: "related" }],
     boss_station: [{ pledge: "e_station", relation: "direct" }],

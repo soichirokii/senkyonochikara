@@ -1,6 +1,6 @@
 /**
  * せんきょのちから ― 町の悩みモンスター（全国共通）
- * どの市町村でも、同じオープンデータ（国勢調査・国土数値情報・GTFS）から強さを計算します。
+ * どの市町村でも、同じオープンデータ（国勢調査・国土数値情報・GTFS・警察庁の交通事故データ）から強さを計算します。
  *   id     … opendata.js の指標（metrics）の id
  *   place  … 町の地図のどこに出るか
  * 市ぜんたいの悩み（ボス）は、選挙ごとに elections/*.js に書きます。
@@ -12,6 +12,7 @@ const AREA_MONSTERS = [
   { id: "issue_medical", place: "hospital", sprite: "ghost_tired", name: "びょういんトオイゴースト", worry: "病院が遠い" },
   { id: "issue_childcare", place: "nursery", sprite: "cloud_purple", name: "ほいくえんトオイ雲", worry: "保育所が遠い" },
   { id: "issue_shelter", place: "shelter", sprite: "house_lost", name: "にげばないハウス", worry: "避難所が遠い" },
+  { id: "issue_traffic", place: "road", sprite: "signal_red", name: "ヒヤリしんごう", worry: "通学路の事故が心配" },
 ];
 
 /** 町の地図の場所（townart.js の絵の上の位置。単位は絵の座標 181×226） */
@@ -22,6 +23,7 @@ const TOWN_PLACES = {
   hospital: { name: "病院", box: [22, 50, 48, 38] },
   nursery: { name: "保育所", box: [22, 92, 40, 22], markRight: true },
   shelter: { name: "避難所", box: [24, 172, 48, 28] },
+  road: { name: "交差点", box: [78, 126, 28, 14] },
   cityhall: { name: "市役所・駅前", box: [110, 134, 62, 64] },
 };
 const TOWN_ART_SIZE = [181, 226];
