@@ -265,3 +265,9 @@ details.why p { margin: 6px 0 0; line-height: 1.6; }
 .how span { display: block; }
 
 .when{margin:6px 0 0;padding:0;list-style:none}.when li{padding:5px 0;border-top:1px dashed var(--line,#ddd)}.when li:first-child{border-top:0}.when b{display:block;font-size:12px}
+
+.foe-detail{margin:10px 16px 0;padding:10px 12px;background:#fff;border:2px solid var(--ink);border-radius:12px}
+.foe-fact{margin:0;font-weight:700;line-height:1.6}
+.foe-more{margin-top:6px}
+.foe-more summary{cursor:pointer;font-weight:700;color:var(--blue,#1D5FD1);text-decoration:underline;font-size:14px}
+.foe-more .cmp{margin-top:8px}

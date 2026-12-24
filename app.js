@@ -377,8 +377,28 @@
     </div>`;
   }
   const noneHtml = (c) => `<div class="waza-none"><span class="avatar no-furi" style="background:${c.color}">${esc(c.initial)}</span><div><div style="font-weight:900">${esc(c.short)}さん</div><div class="small mut">この悩みに効く技はなかった</div></div></div>`;
+  /** 悩みのくわしい中身（町の数字と市の平均、出典）。バトル中にも見返せる */
+  function worryDetailHtml(m) {
+    const a = area();
+    if (m.kind === "area" && a && a.metrics[m.id]) {
+      const met = a.metrics[m.id];
+      const avg = OD.cityAverage[m.id];
+      const max = Math.max(met.value, avg) * 1.15 || 1;
+      const ind = OD.indicators[m.id];
+      return `<p class="foe-fact">${esc(factText(m.id, a))}</p>
+        <details class="foe-more"><summary>悩みのくわしい中身を見る</summary>
+        <div class="cmp">
+          <div class="cmp-row"><span class="lab no-furi">${esc(a.name)}</span><span class="bar"><i style="width:${(met.value / max) * 100}%"></i></span><span class="num">${valueLabel(m.id, met.value)}</span></div>
+          <div class="cmp-row city"><span class="lab">${esc(CITY.name)}の平均</span><span class="bar"><i style="width:${(avg / max) * 100}%"></i></span><span class="num">${valueLabel(m.id, avg)}</span></div>
+        </div>
+        <p class="small" style="margin:6px 0 0">この町での強さ：${POWER[stars(m, a)]}（5段階で${stars(m, a)}）。${esc(CITY.name)}の町の中で、どれくらい困っているかで決まります。</p>
+        <p class="src">データ：${esc(ind.label)}／${esc(ind.source)}</p></details>`;
+    }
+    return m.fact ? `<p class="foe-fact">${esc(m.fact)}</p>` : "";
+  }
   function foeHtml(m, i, n) {
-    return `<div class="foe"><div class="foe-pic">${spriteHtml(m.sprite)}</div><div style="min-width:0"><div class="foe-vs">バトル ${i + 1} / ${n}</div><h2 class="foe-name">${esc(m.name)}</h2><div class="foe-worry">悩み：${esc(m.worry)}</div></div></div>`;
+    return `<div class="foe"><div class="foe-pic">${spriteHtml(m.sprite)}</div><div style="min-width:0"><div class="foe-vs">バトル ${i + 1} / ${n}</div><h2 class="foe-name">${esc(m.name)}</h2><div class="foe-worry">悩み：${esc(m.worry)}</div></div></div>
+    <div class="foe-detail">${worryDetailHtml(m)}</div>`;
   }
   SCREENS.battle = () => {
     const mons = collectedMons();
@@ -405,7 +425,7 @@
     return `${foeHtml(m, i, mons.length)}
     <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">技は、選挙公報などを、意味を変えずにやさしい言葉にしたものです。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
+    <p class="pad tiny mt12">「ぴったり」はこの悩みに直接こたえる公約、「少し関係」は関係はあるが直接ではない公約です。作った人が選挙公報を読んで付けた目安なので、効くかどうかは自分で決めてください。<br>技は、選挙公報などを、意味を変えずにやさしい言葉にしたものです。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
       <button type="button" class="btn" data-act="next-battle"${picked(chosen).length || chosen === "none" ? "" : " disabled"}>決定</button>
