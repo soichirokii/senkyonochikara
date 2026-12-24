@@ -371,7 +371,7 @@
       ${eff}
       ${more.length ? `<div class="waza-more">ほかにも：${more.map(esc).join("／")}</div>` : ""}
       <div class="waza-src">情報のもと：${esc([...new Set(hits.map((h) => EL.sources[h.p.src]?.kind || "資料"))].join("・"))}</div>
-      <details class="why" data-stop><summary>くわしく・出典を見る</summary>${hits.map((h) => `<p>見出し：「${esc(h.p.title)}」<br>出典：${srcLink(h.p.src)}</p>`).join("")}</details>
+      <details class="why" data-stop><summary>くわしく・出典を見る</summary>${hits.map((h) => `<p>選挙公報：「${esc(h.p.title)}」<br>出典：${srcLink(h.p.src)}</p>`).join("")}</details>
     </div>`;
   }
   const noneHtml = (c) => `<div class="waza-none"><span class="avatar no-furi" style="background:${c.color}">${esc(c.initial)}</span><div><div style="font-weight:900">${esc(c.short)}さん</div><div class="small mut">この悩みに効く技はなかった</div></div></div>`;
@@ -468,7 +468,7 @@
     <div class="records">${rows}</div>
     ${blanks.length ? `<div class="pad mt12"><div class="win" style="border-color:var(--danger)"><b style="color:var(--danger)">${blanks.length}体は、だれも倒せなかった（公約の空白）</b><div class="small" style="margin-top:2px">次の選挙で、候補者に聞いてみたい悩みです。</div></div></div>` : ""}
     ${askHtml(mons)}
-    <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、公約の見出しを比べた結果です。</p>
+    <p class="pad tiny mt12">これは「正しい候補者」を決めるものではありません。あなたが気になった悩みと、選挙公報の公約を比べた結果です。</p>
     <div class="grow"></div>
     <div class="actions">
       ${EL ? `<button type="button" class="btn" data-nav="compare">${EL.candidates.length}人の公約を並べて見る</button>` : ""}
