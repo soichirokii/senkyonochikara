@@ -580,6 +580,13 @@
       <p class="src" id="ind-src"></p>
       ${CITY.dataNote ? `<div class="win small mt8" style="background:var(--ys)"><b>データの空白：</b>${esc(CITY.dataNote)}</div>` : ""}
     </div>
+    <div class="pad mt16"><div class="win small"><div class="win-label">いつの情報？</div>
+      <ul class="when">
+        ${EL ? `<li><b>選挙</b>${esc(EL.title)}（${esc(EL.date)}）。公約・得票・年代別投票率はこの選挙のもの</li>` : `<li><b>選挙</b>${esc(CITY.electionNote ? "公約は使っていません（候補者全員の公約がそろわないため）" : "なし")}</li>`}
+        <li><b>町の人口・年齢</b>国勢調査2020</li>
+        ${inds.map(([k, v]) => `<li><b>${esc(MON_BY_ID[k]?.worry || k)}</b>${esc(String(v.source || "").includes("GTFS") ? "バスの時刻表（" + (OD.generatedAt || "").slice(0, 7).replace("-", "年") + "月に取得）" : v.source)}</li>`).join("")}
+      </ul>
+      <p class="mut" style="margin:6px 0 0">古いデータもあります。たとえば避難所の全国データは2012年が最新です。</p></div></div>
     <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0）</div>
       <ul class="dl">
         <li><a href="opendata/${CITY.code}_areas.csv" download>町ごとの悩み指標（CSV）<small>町丁目 × バス便数・津波・学校/病院/保育所/避難所までの距離・人口</small></a></li>

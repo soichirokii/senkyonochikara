@@ -263,3 +263,5 @@ details.why p { margin: 6px 0 0; line-height: 1.6; }
 .how li { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
 .how b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--y); border: 2px solid var(--line); font-size: 12px; margin-bottom: 4px; }
 .how span { display: block; }
+
+.when{margin:6px 0 0;padding:0;list-style:none}.when li{padding:5px 0;border-top:1px dashed var(--line,#ddd)}.when li:first-child{border-top:0}.when b{display:block;font-size:12px}
