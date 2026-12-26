@@ -17,6 +17,8 @@ unzip -o -q "$D/estat.zip" -d "$D/x_estat"
 curl -sfL -o "$D/t82.zip" "https://www.e-stat.go.jp/gis/statmap-search/data?statsId=T001082&code=$CODE&downloadType=2" && unzip -o -q "$D/t82.zip" -d "$D/t82" || echo "年齢のデータは取れませんでした（なくても動きます）"
 
 # 3) 時刻表：GTFSデータリポジトリにある、その都道府県のフィード全部（CC BY 4.0）
+# 同じ県で取ってあれば、それを使う（GTFS_FROM=<取ってあるgtfsフォルダ>）
+if [ -n "${GTFS_FROM:-}" ] && [ -f "$GTFS_FROM/feeds.json" ]; then cp --update=none "$GTFS_FROM"/* "$D/gtfs/"; else
 curl -sfL "https://api.gtfs-data.jp/v2/feeds?pref=$((10#$PREF))" -o "$D/gtfs/feeds_raw.json"
 python3 - "$D/gtfs" <<'PY'
 import json, sys, urllib.request, os
@@ -33,6 +35,7 @@ for f in feeds:
     except Exception as e:
         print("GTFS とれず", f["feed_name"], e)
 PY
+fi
 
 # 4) 国土数値情報（都道府県ごと）：医療機関・福祉施設・学校・避難施設・津波浸水想定（津波は、ない県もある）
 for u in P04/P04-20/P04-20_${PREF}_GML.zip P14/P14-21/P14-21_${PREF}_GML.zip P29/P29-21/P29-21_${PREF}_GML.zip P20/P20-12/P20-12_${PREF}_GML.zip; do

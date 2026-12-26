@@ -57,7 +57,7 @@ for path in FILES:
             if young and int(row[iy]) in FILE_YEARS:
                 pts.append((lon, lat))
                 years.append(int(row[iy]))
-print(f"{CODE}: 事故 {len(pts)} 件（{min(years)}〜{max(years)}年）", file=sys.stderr)
+print(f"{CODE}: 事故 {len(pts)} 件（{min(FILE_YEARS)}〜{max(FILE_YEARS)}年）", file=sys.stderr)
 
 KX = 111320 * math.cos(math.radians(sum(lats) / len(lats)))
 KY = 110950
@@ -76,7 +76,7 @@ for a in areas:
                     n += 1
     vals[a["id"]] = n
 
-y0, y1 = min(years), max(years)
+y0, y1 = min(FILE_YEARS), max(FILE_YEARS)  # 件数が少なくても、調べた年の範囲を書く
 data["indicators"]["issue_traffic"] = {
     "label": f"町の中心から500m以内で、歩行中・自転車の24歳以下がまきこまれた交通事故（{y0}〜{y1}年の合計）",
     "unit": "件", "higher_is_worse": True,

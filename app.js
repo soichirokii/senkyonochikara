@@ -54,7 +54,7 @@
     return "2階まで届くくらい";
   }
   function busText(v) {
-    if (v < 0.5) return "歩いて行ける所に、バスが来ない";
+    if (v < 0.5) return "公開されている時刻表では、歩いて行ける所にバスがほとんど見つからない";
     const perDir = v / 2; // 上りと下りの合計 → 片道
     if (perDir / 15 < 1) return `近くのバスは1日に約${Math.max(1, Math.round(perDir))}本。1時間に1本も来ない`;
     return `近くのバスは1時間に約${Math.round(perDir / 15)}本`;
@@ -65,7 +65,7 @@
     switch (id) {
       case "issue_bus": return `${busText(v)}。`;
       case "issue_tsunami":
-        if (!(v > 0)) return "この町は、津波の浸水想定の外です。";
+        if (!(v > 0)) return "この町で調べた地点には、津波の浸水想定がない。くわしくは市町村のハザードマップで。";
         return `南海トラフ地震の津波で、${shareText(a.flood.floodShare)}が水につかる想定。深い所は${depthText(a.flood.floodMax)}（${a.flood.floodMax >= 10 ? "10m以上" : "約" + a.flood.floodMax + "m"}）。`;
       case "issue_shelter": return `いちばん近い避難所まで、${distText(v)}。`;
       case "issue_school": return `いちばん近い小学校まで、${distText(v)}。`;
@@ -86,7 +86,7 @@
     if (m.kind !== "area") return 5;
     const met = a.metrics[m.id];
     if (!met) return 0;
-    if (m.id === "issue_tsunami" && !(met.value > 0)) return 0;
+    if ((m.id === "issue_tsunami" || m.id === "issue_traffic") && !(met.value > 0)) return 0; // 浸水想定も事故の記録もない町には、いない
     return met.stars || 1;
   }
   const spriteHtml = (key) => `<span class="sprite" aria-hidden="true">${SPRITES[key] || ""}</span>`;
@@ -128,7 +128,7 @@
   SCREENS.start = () => {
     const a = area();
     const cityOpts = CITIES.length > 1
-      ? `<label class="city-select">市町村：<select id="city-sel">${CITIES.map((c) => `<option value="${c.code}"${c.code === CITY.code ? " selected" : ""}>${esc(c.pref)} ${esc(c.name)}${c.election ? "" : "（選挙データ準備中）"}</option>`).join("")}</select></label>`
+      ? `<label class="city-select">市町村：<select id="city-sel">${[...new Set(CITIES.map((c) => c.pref))].map((pf) => `<optgroup label="${esc(pf)}">${CITIES.filter((c) => c.pref === pf).map((c) => `<option value="${c.code}"${c.code === CITY.code ? " selected" : ""}>${esc(c.name)}${c.election ? "（選挙あり）" : "（町のデータだけ）"}</option>`).join("")}</optgroup>`).join("")}</select></label>`
       : "";
     const samples = (CITY.sample || []).map((n) => AREAS.find((x) => x.name.startsWith(n))).filter(Boolean);
     return `
@@ -319,7 +319,7 @@
     <div class="meet-sprite">${spriteHtml(m.sprite)}</div>
     <h1 class="meet-title">${esc(m.name)}が現れた！</h1>
     <div class="power">
-      <div class="power-row"><span>強さ（市内で比べた値）</span><b>${POWER[st]}（5段階で${st}）</b></div>
+      <div class="power-row"><span>強さ（${esc(CITY.name)}の中で比べた値）</span><b>${POWER[st]}（5段階で${st}）</b></div>
       <div class="power-bar" role="img" aria-label="強さ 5段階で${st}"><i style="width:${st * 20}%"></i></div>
     </div>
     <div class="pad mt16"><div class="win">
@@ -426,7 +426,7 @@
     <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
     <p class="pad small mut" style="margin:4px 0 0">正解はありません。あなたが「これなら悩みが軽くなりそう」と思う技を選ぼう。札の「直接関係」は、倒せるという意味ではなく、悩みに関係する内容が書いてあるという意味です。</p>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました${EL.humanCheck ? `（このうち${EL.humanCheck.checked.length}件の組み合わせは人が確かめ、食い違いは基準を決めて直しました）` : ""}。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
+    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました${EL.humanCheck ? `（下書き。重点${EL.humanCheck.checked.length}件は、最後に人が決めました）` : ""}。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
       <button type="button" class="btn" data-act="next-battle"${picked(chosen).length || chosen === "none" ? "" : " disabled"}>決定</button>
@@ -693,7 +693,7 @@
     let ind = $("#ind-sel").value;
     const style = (f) => {
       const met = AREA_BY_ID[f.properties.id]?.metrics[ind];
-      const s = ind === "issue_tsunami" && !(met?.value > 0) ? 0 : met?.stars || 0;
+      const s = (ind === "issue_tsunami" || ind === "issue_traffic") && !(met?.value > 0) ? 0 : met?.stars || 0;
       return { color: "#22253A", weight: 0.5, fillColor: s ? RAMP[s - 1] : "#EEEEEE", fillOpacity: 0.8 };
     };
     const layer = L.geoJSON(geo, {

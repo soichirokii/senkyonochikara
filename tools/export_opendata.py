@@ -40,7 +40,7 @@ def main():
                 row = [od["cityCode"], od["city"], a["name"], a["center"][0], a["center"][1], a["population"], a.get("kids"), a.get("elderly"), a.get("elderlyRate")]
                 for k in inds:
                     m = a["metrics"][k]
-                    st = 0 if (k == "issue_tsunami" and not m["value"] > 0) else m["stars"]
+                    st = 0 if (k in ("issue_tsunami", "issue_traffic") and not m["value"] > 0) else m["stars"]
                     row += [m["value"], st]
                 row += [a.get("flood", {}).get("floodShare"), a.get("flood", {}).get("floodMax")]
                 w.writerow(row)

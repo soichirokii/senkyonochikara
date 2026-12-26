@@ -140,13 +140,16 @@ def main():
     polys = defaultdict(list)
     pop = defaultdict(int)
     age = defaultdict(lambda: {"under15": 0, "over65": 0, "over75": 0, "total": 0})
+    seen_keys = set()
     for props, geom in feats:
         name = (props.get("S_NAME") or "").strip()
         if not name or not geom:
             continue
         polys[name].extend([geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"])
         pop[name] += int(props.get("JINKO") or 0)
-        a = ages.get(props.get("KEY_CODE"))
+        # 島などで1つの地区が複数の形に分かれていても、年齢の数は1回だけ足す
+        a = ages.get(props.get("KEY_CODE")) if props.get("KEY_CODE") not in seen_keys else None
+        seen_keys.add(props.get("KEY_CODE"))
         if a:
             for k in age[name]:
                 age[name][k] += a[k] or 0
