@@ -89,13 +89,20 @@ const ELECTION = {
     { id: "boss_money", sprite: "mimic_gold", name: "子育てお金ミミック", worry: "子育てにお金がかかる",
       fact: "給食の無料化は、5人中3人が選挙公報で取り上げました。" },
   ],
+  /** 人による確認（2026年12月26日、1人）。checked = 確かめた「悩み|候補者」、agreed = そのうちAIの分類と一致したもの。ここにないものは、AIの分類のまま（人による確認前） */
+  humanCheck: {
+    date: "2026年12月26日",
+    rule: "「少し関係」は、その悩みの原因や困りごとを、直接か間接に軽くするもの。同じ分野やお金の支援というだけでは入れない",
+    checked: ["issue_traffic|suzuki", "issue_traffic|egawa", "issue_traffic|takahashi", "issue_traffic|tsumagari", "issue_traffic|matsudo"],
+    agreed: ["issue_traffic|suzuki", "issue_traffic|egawa", "issue_traffic|takahashi", "issue_traffic|tsumagari", "issue_traffic|matsudo"],
+  },
   answers: {
     issue_bus: [{ pledge: "s_taxi", relation: "direct" }, { pledge: "g_transport", relation: "direct" }],
     issue_tsunami: [{ pledge: "g_nature", relation: "related" }, { pledge: "d_disaster", relation: "related" }, { pledge: "m_shelter", relation: "related" }, { pledge: "s_shelter", relation: "related" }],
     issue_shelter: [{ pledge: "s_shelter", relation: "direct" }, { pledge: "m_shelter", relation: "direct" }, { pledge: "d_disaster", relation: "related" }],
     issue_school: [],
     issue_traffic: [],
-    issue_childcare: [{ pledge: "s_hoiku", relation: "related" }, { pledge: "d_shoichi", relation: "related" }],
+    issue_childcare: [{ pledge: "s_hoiku", relation: "related" }],
     issue_medical: [{ pledge: "g_medical", relation: "direct" }, { pledge: "s_medical", relation: "related" }, { pledge: "d_hospital", relation: "related" }, { pledge: "t_prevent", relation: "related" }],
     boss_hospital: [{ pledge: "d_hospital", relation: "direct" }, { pledge: "g_hospital", relation: "direct" }, { pledge: "s_medical", relation: "direct" }, { pledge: "t_medical", relation: "direct" }],
     boss_money: [{ pledge: "s_lunch", relation: "direct" }, { pledge: "s_hoiku", relation: "direct" }, { pledge: "g_kids", relation: "direct" }, { pledge: "m_edu", relation: "direct" }, { pledge: "d_shoichi", relation: "related" }],

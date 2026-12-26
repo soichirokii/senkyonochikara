@@ -425,7 +425,7 @@
     return `${foeHtml(m, i, mons.length)}
     <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
+    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました${EL.humanCheck ? `（このうち${EL.humanCheck.checked.length}件の組み合わせは人が確かめ、食い違いは基準を決めて直しました）` : ""}。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
       <button type="button" class="btn" data-act="next-battle"${picked(chosen).length || chosen === "none" ? "" : " disabled"}>決定</button>

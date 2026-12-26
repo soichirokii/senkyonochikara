@@ -67,9 +67,17 @@ const ELECTION = {
     { id: "boss_trash", sprite: "bat_dark", name: "ゴミあふれバット", worry: "ごみ処理施設が古い",
       fact: "新しいごみ処理施設をどこにどう作るかは、徳島市で長く議論が続いているテーマです。" },
   ],
+  /** 人による確認（2026年12月26日、1人）。checked = 確かめた「悩み|候補者」、agreed = そのうちAIの分類と一致したもの。
+   *  食い違ったものは、下の rule で決め直した。ここにないものは、AIの分類のまま（人による確認前） */
+  humanCheck: {
+    date: "2026年12月26日",
+    rule: "「少し関係」は、その悩みの原因や困りごとを、直接か間接に軽くするもの。同じ分野やお金の支援というだけでは入れない",
+    checked: ["issue_school|fukuyama", "issue_school|endo", "issue_traffic|fukuyama", "issue_traffic|endo", "issue_tsunami|fukuyama", "issue_tsunami|endo", "issue_childcare|fukuyama", "issue_childcare|endo"],
+    agreed: ["issue_tsunami|fukuyama", "issue_childcare|endo"],
+  },
   answers: {
     issue_bus: [{ pledge: "f_bus", relation: "direct" }],
-    issue_tsunami: [{ pledge: "e_disaster", relation: "direct" }, { pledge: "e_trash", relation: "related" }],
+    issue_tsunami: [{ pledge: "e_disaster", relation: "direct" }, { pledge: "e_school", relation: "related" }],
     issue_shelter: [{ pledge: "e_disaster", relation: "direct" }, { pledge: "e_school", relation: "related" }],
     issue_school: [],
     issue_traffic: [],
