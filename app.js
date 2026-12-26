@@ -319,7 +319,7 @@
     <div class="meet-sprite">${spriteHtml(m.sprite)}</div>
     <h1 class="meet-title">${esc(m.name)}が現れた！</h1>
     <div class="power">
-      <div class="power-row"><span>この町での強さ（${esc(CITY.name)}の中で比べた値）</span><b>${POWER[st]}（5段階で${st}）</b></div>
+      <div class="power-row"><span>強さ（市内で比べた値）</span><b>${POWER[st]}（5段階で${st}）</b></div>
       <div class="power-bar" role="img" aria-label="強さ 5段階で${st}"><i style="width:${st * 20}%"></i></div>
     </div>
     <div class="pad mt16"><div class="win">
