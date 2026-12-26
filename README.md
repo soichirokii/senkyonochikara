@@ -42,4 +42,4 @@ tools/build_city.sh 36202 鳴門市   # cities/36202/ ができる
 
 ## オープンデータ
 
-町ごとの悩み指標と、「悩み × 公約」の対応表を CSV（CC BY 4.0）で公開しています → [opendata/](opendata/README.md)
+町ごとの悩み指標と、「悩み × 公約」の対応表を CSV（CC BY 4.0。ただし避難所の列と徳島県の保育所の列は元データの条件で非商用、公約の原文は各候補者の著作物）で公開しています → [opendata/](opendata/README.md)

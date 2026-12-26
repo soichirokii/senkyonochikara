@@ -619,8 +619,8 @@
         <li><b>町の人口・年齢</b>国勢調査2020</li>
         ${inds.map(([k, v]) => `<li><b>${esc(MON_BY_ID[k]?.worry || k)}</b>${esc(String(v.source || "").includes("GTFS") ? "バスの時刻表（" + (OD.generatedAt || "").slice(0, 7).replace("-", "年") + "月に取得）" : v.source)}</li>`).join("")}
       </ul>
-      <p class="mut" style="margin:6px 0 0">古いデータもあります。たとえば避難所の全国データは2012年が最新です。</p></div></div>
-    <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0）</div>
+      <p class="mut" style="margin:6px 0 0">古いデータもあります。たとえば避難所の全国データは2012年が最新です。どのデータも、提供元のデータを加工して作成しています。</p></div></div>
+    <div class="pad mt16"><div class="win"><div class="win-label">オープンデータとしてダウンロード（CC BY 4.0。一部の列は元データの条件で非商用）</div>
       <ul class="dl">
         <li><a href="opendata/${CITY.code}_areas.csv" download>町ごとの悩み指標（CSV）<small>町丁目 × バス便数・津波・学校/病院/保育所/避難所までの距離・通学路の事故・人口</small></a></li>
         ${EL ? `<li><a href="opendata/${EL.id}_pledges.csv" download>悩み × 公約の対応表（CSV）<small>${esc(EL.title)}：どの公約がどの悩みにこたえているか</small></a></li>` : ""}
