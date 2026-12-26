@@ -1,7 +1,7 @@
 /**
  * 2024年4月7日 徳島市長選挙（候補者2人）
  * 公約は、徳島市選挙管理委員会の選挙公報（候補者の原稿をそのまま縮小したもの）から作っています。
- *   plain  … 中高生にもわかる言葉にしたもの（意味を変えないように）
+ *   plain  … 中高生にもわかる言葉にしたもの（AIの下書き。原文とあわせて表示する）
  *   effect … 生活がどう変わるか。公報から読み取れないときは null（画面では「？」と出します）
  *   answers … 悩みごとに、こたえている公約。direct = 直接関係 / related = 少し関係
  * ほかの選挙を足すときは、このファイルをコピーして cities.js に登録してください。
@@ -19,6 +19,7 @@ const ELECTION = {
     go2senkyo: { label: "選挙ドットコム（2024年4月5日）徳島市長選挙は新人と元職の一騎打ち", url: "https://go2senkyo.com/articles/2024/04/05/93383.html" },
     kekka2024: { label: "徳島市選挙管理委員会「令和6年 徳島市長選挙 結果調」", url: "https://www.city.tokushima.tokushima.jp/shisei/senkyo/kekka.files/R06.shityoukekkashirabe.pdf" },
     turnout2020: { label: "徳島市選挙管理委員会「令和2年 徳島市長選挙 結果調べ」", url: "https://www.city.tokushima.tokushima.jp/shisei/senkyo/kekka.files/R02.shityoukekkashirabe.pdf" },
+    kaiken20240604: { label: "徳島市 市長定例記者会見（2024年6月4日）", url: "https://www.city.tokushima.tokushima.jp/smph/shisei/mayor/mayor_press/press_2024/kaiken20240604.html" },
     press20240604: { label: "徳島市 記者発表資料（2024年6月4日）令和6年第2回定例会に提出する議案等", url: "https://www.city.tokushima.tokushima.jp/shisei/mayor/mayor_press/press_2024/kaiken20240604.files/kaiken2024060402.pdf" },
   },
   // 候補者の順番は、選挙公報に載っている順です。公約は2人とも選挙公報（候補者が出した原稿をそのまま縮小したもの）から作りました。
@@ -79,7 +80,7 @@ const ELECTION = {
     boss_trash: [{ pledge: "e_trash", relation: "direct" }],
   },
   /** 選挙の後に起きたこと（答え合わせ用。選挙のときの公約とは分けて出す） */
-  afterward: { text: "選挙の後、最初の市議会（2024年6月）に市が出した議案には「路線バス通学定期券購入支援事業費」（130万円）が入っていました（事業の目的は、この資料には書かれていません）。2人の選挙公報には、通学のためのバスの話はありませんでした。選挙公報だけでは、選挙の後の市の動きまではわからない、という例です。", src: "press20240604" },
+  afterward: { text: "選挙の後、最初の市議会（2024年6月）に、市は「路線バス通学定期券購入支援事業費」（130万円）を出しました。2024年10月の路線バスの運賃改定に合わせて、子育て世帯の負担を軽くするため、徳島市に住む人の通学定期券の購入費用を支援するものです（2025年3月まで）。2人の選挙公報には、通学のバスの話はありませんでした。選挙公報だけでは、選挙の後の市の動きまではわからない、という例です。", src: ["kaiken20240604", "press20240604"] },
   /** 年代別の投票率（2024年 徳島市長選挙） */
   turnoutByAge: {
     election: "2024年 徳島市長選挙", src: "kekka2024", total: 41.37,

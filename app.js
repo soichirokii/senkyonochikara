@@ -13,8 +13,8 @@
 
   // ==================== 市を決めて、データを読みこむ ====================
   const params = new URLSearchParams(location.search);
-  const savedCity = (() => { try { return localStorage.getItem("senkyo-city"); } catch { return null; } })();
-  const CITY = CITIES.find((c) => c.code === params.get("city")) || CITIES.find((c) => c.code === savedCity) || CITIES.find((c) => c.code === DEFAULT_CITY) || CITIES[0];
+  // URLで市を指定しないときは、いつも最初の市（徳島市）を開く（前に遊んだ市に勝手に切りかえない）
+  const CITY = CITIES.find((c) => c.code === params.get("city")) || CITIES.find((c) => c.code === DEFAULT_CITY) || CITIES[0];
   const STORE_KEY = `senkyo-v2-${CITY.code}`;
 
   function loadScript(src) {
@@ -425,7 +425,7 @@
     return `${foeHtml(m, i, mons.length)}
     <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
-    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技は、選挙公報を、意味を変えずにやさしい言葉にしたものです（AIが下書き）。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
+    <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
     <div class="actions">
       <button type="button" class="btn" data-act="next-battle"${picked(chosen).length || chosen === "none" ? "" : " disabled"}>決定</button>
@@ -470,7 +470,16 @@
     if (!EL) leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:20px">集めた悩みは${mons.length}体</div><div class="small mut">選挙データを入れると、近い候補者がわかります</div></div></div>`;
     else if (tops.length === 1) leader = `<div class="leader" style="background:${tops[0].color}"><span class="avatar no-furi" style="color:${tops[0].color}">${esc(tops[0].initial)}</span><div><div class="leader-name">${esc(tops[0].name)}さん</div><div class="small">${mons.length}体のうち${best}体で、この人の技を選んだ</div></div></div>`;
     else if (tops.length > 1) leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:22px">${tops.map((c) => esc(c.short) + "さん").join("と")}</div><div class="small mut">どちらも${best}体ずつ技を選んだ</div></div></div>`;
-    else leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:22px">今回は、どの技も選ばなかった</div><div class="small mut">あなたは、どの公約も十分ではないと考えたのかも。足りないと思った点を、候補者に聞いてみよう</div></div></div>`;
+    else {
+      const nNone = mons.filter((m) => state.battles[m.id] === "none").length;
+      const nBlank = mons.filter((m) => state.battles[m.id] === "blank").length;
+      let head, sub;
+      if (nNone && nBlank) { head = "技を選ばなかった悩みと、公約が見つからなかった悩みがあった"; sub = `関係する公約があったのに選ばなかった悩みが${nNone}体、選挙公報に関係する記述が見つからなかった悩みが${nBlank}体。どちらも候補者に聞いてみよう`; }
+      else if (nNone) { head = "今回は、どの技も選ばなかった"; sub = "関係する公約はあったけれど、十分ではないと考えたのかも。足りないと思った点を、候補者に聞いてみよう"; }
+      else if (nBlank) { head = "集めた悩みには、関係する公約が見つからなかった"; sub = "どの候補者の選挙公報にも、関係する記述が見つからない悩みでした。候補者に聞いてみよう"; }
+      else { head = "まだ技を選んでいない"; sub = "戦いにもどって、技を選んでみよう"; }
+      leader = `<div class="leader tie"><div><div class="leader-name" style="font-size:20px">${head}</div><div class="small mut">${sub}</div></div></div>`;
+    }
     const blanks = mons.filter((m) => state.battles[m.id] === "blank");
     const rows = mons.map((m) => {
       const ch = state.battles[m.id];
@@ -485,7 +494,7 @@
     }).join("");
     return `
     <div class="center" style="padding:24px 18px 0"><div style="font-family:var(--pixel);font-size:16px;color:var(--mut)">冒険クリア！</div>
-      <h1 style="font-size:19px;margin-top:8px">${EL ? "あなたがいちばん多く技を選んだのは" : "あなたの冒険の記録"}</h1></div>
+      <h1 style="font-size:19px;margin-top:8px">${EL && tops.length ? "あなたがいちばん多く技を選んだのは" : "冒険のまとめ"}</h1></div>
     ${leader}
     <div class="pad mt20 small" style="font-weight:900;color:var(--mut);margin-bottom:6px">あなたの冒険の記録</div>
     <div class="records">${rows}</div>
@@ -574,14 +583,14 @@
     ${state.vote ? `<div class="pad mt12"><div class="win small">あなたが選んだのは <b>${state.vote === "undecided" ? "まだ決められない" : esc(EL.candidates.find((c) => c.id === state.vote)?.short || "") + "さん"}</b>。あなたの選択に正解・不正解はありません。実際の結果は、こうでした。</div></div>` : ""}
     <div class="pad mt16"><div class="win votes">${cands.map((c) => `<div class="vote"><span>${esc(c.short)}${c.elected ? " 当選" : ""}</span><div class="vote-bar" style="width:${(c.votes / maxV) * 100}%;background:${c.color}">${fmt(c.votes)}票</div></div>`).join("")}</div></div>
     <div class="pad mt12 two">
-      <div class="win"><div class="num-big">${Math.round(EL.turnout)}<small>%</small></div><div class="small mut">投票した人<br>（10人に${Math.round(EL.turnout / 10)}人）</div></div>
-      ${young ? `<div class="win"><div class="num-big" style="color:var(--danger)">${Math.round(young[1])}<small>%</small></div><div class="small mut">${esc(young[0])}の投票率<br>（${esc(t.election)}）</div></div>` : ""}
+      <div class="win"><div class="num-big">${EL.turnout.toFixed(1)}<small>%</small></div><div class="small mut">投票した人<br>（10人に${Math.round(EL.turnout / 10)}人）</div></div>
+      ${young ? `<div class="win"><div class="num-big" style="color:var(--danger)">${young[1].toFixed(1)}<small>%</small></div><div class="small mut">${esc(young[0])}の投票率<br>（${esc(t.election)}）</div></div>` : ""}
     </div>
     ${t ? `<div class="pad mt12"><div class="win"><div class="win-label">年代別の投票率（${esc(t.election)}）</div><div class="age-bars">${t.rows.map((r) => `<div class="age${r === young ? " hl" : ""}"><span>${esc(r[0])}</span><span class="bar"><i style="width:${r[1]}%"></i></span><span>${r[1].toFixed(1)}%</span></div>`).join("")}</div><p class="src">出典：${srcLink(t.src)}</p></div></div>` : ""}
     ${gaps.length ? `<div class="pad mt12"><div class="win" style="border-color:var(--danger)"><div class="win-label" style="color:var(--danger)">公約の空白：選挙公報に関係する記述が見つからなかった悩み（${esc(CITY.name)}ぜんたい）</div>
       ${gaps.map((g) => `<div class="gap-item">${spriteHtml(g.m.sprite)}<div><div style="font-weight:900">${esc(g.m.worry)}</div><div class="small"><span class="gap-num">${fmt(g.pop)}</span>${esc(g.txt)}（${g.areas}町）</div></div></div>`).join("")}
-      <p class="tiny" style="margin:6px 0 0">人数は、条件に合う町（町丁目）に住む人の合計です（国勢調査2020）。距離は町の中心からの直線で、実際の通学路や通う学校とはちがいます。事故は町の中心から500m以内で数えたもので、通学路で起きたとは限りません。</p><p class="small" style="margin:6px 0 0">通学は、車を運転できない中高生にとって身近な悩みです。若い人の投票率が低いことが、こうした悩みが公約に載りにくい理由の一つかもしれません（このアプリで確かめたことではありません）。</p></div></div>` : ""}
-    ${EL.afterward ? `<div class="pad mt12"><div class="win"><div class="win-label">選挙の後、どうなった？</div><div style="margin-top:4px;line-height:1.7">${esc(EL.afterward.text)}</div><p class="src">出典：${srcLink(EL.afterward.src)}</p></div></div>` : ""}
+      <p class="tiny" style="margin:6px 0 0">人数は、条件に合う町（町丁目）に住む人の合計です（国勢調査2020）。距離は町の中心からの直線で、実際の通学路や通う学校とはちがいます。事故は町の中心から500m以内で数えたもので、通学路で起きたとは限りません。</p><p class="small" style="margin:6px 0 0">なぜ、データで見える悩みが選挙公報に載っていなかったのでしょう。公報の紙面の広さ、政策の優先順位、市の役割など、いろいろな理由を考えてみよう。</p></div></div>` : ""}
+    ${EL.afterward ? `<div class="pad mt12"><div class="win"><div class="win-label">選挙の後、どうなった？</div><div style="margin-top:4px;line-height:1.7">${esc(EL.afterward.text)}</div><p class="src">出典：${[].concat(EL.afterward.src).map(srcLink).join("、")}</p></div></div>` : ""}
     <p class="punch">次の選挙では、あなたも公約を読んで、自分で技を選べる。</p>
     <div class="grow"></div>
     <div class="actions">
@@ -626,7 +635,7 @@
     <div class="pad mt12"><div class="win" style="line-height:1.8">
       <p style="margin:0"><b>ねらい</b>：公約や候補者のまとめは、難しい言葉の羅列になりがちです。このアプリは逆に、<b>自分の町の困りごとから、候補者が何を言っているかを知る</b>ための教材です。中高生が1人で、約5分で最後まで遊べます。</p>
       <p><b>データ</b>：悩みの強さは、国勢調査・国土数値情報・バスの時刻表（GTFS）など、全国共通のオープンデータから町丁目ごとに計算しています。だから、ほかの市町村でも同じ方法で作れます。</p>
-      <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報などを、意味を変えずにやさしい言葉にしています。中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
+      <p><b>公約</b>：${esc(EL ? EL.title : "過去の選挙")}の選挙公報をもとに、AIが読みやすい言葉に言いかえています（下書き。意味がずれることもあるので、原文も表示しています）。中身がわからないものは「？」と表示します。どの候補者も同じ形で扱い、「正しい候補者」は決めません。</p>
       <p style="margin-bottom:0"><b>授業で使うには</b>：次の選挙の候補者の公約を、決まった形のファイルに入れると、その選挙で遊べます。作り方は <a href="https://github.com/soichirokii/senkyonochikara" target="_blank" rel="noopener">GitHub</a> にあります。</p>
       <p style="margin-bottom:0"><a href="teacher.html" target="_blank" rel="noopener"><b>授業の進め方（50分）とワークシート</b></a></p>
     </div></div>
