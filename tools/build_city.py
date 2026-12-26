@@ -171,6 +171,15 @@ def main():
         "issue_childcare": load_points(find(f"P14-21_{PREF}.geojson"), "P14_006=0504|0505"),
         "issue_medical": load_points(find(f"P04-20_{PREF}.geojson"), "P04_001=1|2"),
     }
+    # 全国データ（P20）に避難所がない市町村は、都道府県の「緊急避難場所（地震）」のCSVで補う（data/<コード>/shelter.csv）
+    sup = os.path.join(D, "shelter.csv")
+    if os.path.exists(sup):
+        with open(sup, encoding="cp932", errors="replace", newline="") as f:
+            add = [(float(r["緯度"]), float(r["経度"]), r["タイトル"]) for r in csv.DictReader(f) if CITY_NAME in (r["所在地"] or "") and r["緯度"]]
+        print(f"緊急避難場所で補った数: {len(add)}", file=sys.stderr)
+        fac["issue_shelter"] += add
+        INDICATORS["issue_shelter"]["label"] = "いちばん近い緊急避難場所（地震）までの距離"
+        INDICATORS["issue_shelter"]["source"] = "徳島県オープンデータポータル 緊急避難場所（CC BY、2026年12月取得）"
     fac_index = {k: GridIndex(v) for k, v in fac.items()}
     for k, v in fac.items():
         print(f"{k}: {len(v)} 件", file=sys.stderr)
@@ -186,6 +195,9 @@ def main():
     if not a40:
         print("津波浸水想定がない都道府県です（津波の指標はつくりません）", file=sys.stderr)
         INDICATORS.pop("issue_tsunami")
+    elif PREF == "12":
+        INDICATORS["issue_tsunami"]["label"] = "千葉県が想定した最大クラスの津波の浸水の深さ（地区の平均）"
+        INDICATORS["issue_tsunami"]["source"] = "国土数値情報 津波浸水想定（A40, 2018年）"
     r = shapefile.Reader(a40, encoding="cp932") if a40 else None
     depth_col = None
     if r:

@@ -62,16 +62,17 @@
   const shareText = (r) => (r >= 0.95 ? "町のほぼ全部" : r < 0.1 ? "町の一部" : `町の約${Math.round(r * 10)}割`);
   function factText(id, a) {
     const v = a.metrics[id]?.value;
+    if (CITY.facts?.[id]) return CITY.facts[id]; // 市町村ぜんたいで同じ事情（例：定期の路線バスがない）
     switch (id) {
       case "issue_bus": return `${busText(v)}。`;
       case "issue_tsunami":
         if (!(v > 0)) return "この町で調べた地点には、津波の浸水想定がない。くわしくは市町村のハザードマップで。";
-        return `南海トラフ地震の津波で、${shareText(a.flood.floodShare)}が水につかる想定。深い所は${depthText(a.flood.floodMax)}（${a.flood.floodMax >= 10 ? "10m以上" : "約" + a.flood.floodMax + "m"}）。`;
-      case "issue_shelter": return `いちばん近い避難所まで、${distText(v)}。`;
+        return `${CITY.pref === "徳島県" ? "南海トラフ地震の津波" : "県が想定した最大クラスの津波"}で、${shareText(a.flood.floodShare)}が水につかる想定。深い所は${depthText(a.flood.floodMax)}（${a.flood.floodMax >= 10 ? "10m以上" : "約" + a.flood.floodMax + "m"}）。`;
+      case "issue_shelter": return `いちばん近い${String(OD.indicators.issue_shelter?.label).includes("緊急") ? "緊急避難場所" : "避難所"}まで、${distText(v)}。`;
       case "issue_school": return `いちばん近い小学校まで、${distText(v)}。`;
       case "issue_childcare": return `いちばん近い保育所・こども園まで、${distText(v)}。`;
       case "issue_medical": return `いちばん近い病院・診療所まで、${distText(v)}。`;
-      case "issue_traffic": return v > 0 ? `町のまわり（500m以内）で、歩いている人や自転車の子ども・若者（24歳以下）がまきこまれた事故が、${OD.cityStats.trafficYears || "3"}年の間に${fmt(v)}件。` : "町のまわりで、歩いている人や自転車の子ども・若者がまきこまれた事故は、記録にない。";
+      case "issue_traffic": return v > 0 ? `${OD.cityStats.trafficInArea ? "この地区の中" : "町のまわり（500m以内）"}で、歩いている人や自転車の子ども・若者（24歳以下）がまきこまれた事故が、${OD.cityStats.trafficYears || "3"}年の間に${fmt(v)}件。` : "町のまわりで、歩いている人や自転車の子ども・若者がまきこまれた事故は、記録にない。";
     }
     return "";
   }

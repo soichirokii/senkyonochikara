@@ -20,7 +20,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from build_city import percentile_rank, stars_from_rank  # noqa: E402
 
 RADIUS = 500
-CODE, FILES = sys.argv[1], sys.argv[2:]
+IN_AREA = "--in-area" in sys.argv  # 1つの地区が広い市町村用：中心から500mではなく、地区の中で起きた件数を数える
+CODE, *FILES = [a for a in sys.argv[1:] if a != "--in-area"]
 JS = f"cities/{CODE}/opendata.js"
 head, body = open(JS, encoding="utf-8").read().split("const OPEN_DATA = ", 1)
 data = json.loads(body.rstrip().rstrip(";"))
@@ -76,9 +77,18 @@ for a in areas:
                     n += 1
     vals[a["id"]] = n
 
+if IN_AREA:
+    import glob
+    from build_opendata import iter_features, point_in_polygon
+    polys = {}
+    for props, geom in iter_features(glob.glob(f"data/{CODE}/**/r2ka{CODE}.shp", recursive=True)[0]):
+        if geom:
+            polys.setdefault((props.get("S_NAME") or "").strip(), []).extend([geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"])
+    vals = {a["id"]: sum(1 for p in pts if point_in_polygon(p[0], p[1], polys[a["name"]])) for a in areas}
+
 y0, y1 = min(FILE_YEARS), max(FILE_YEARS)  # 件数が少なくても、調べた年の範囲を書く
 data["indicators"]["issue_traffic"] = {
-    "label": f"町の中心から500m以内で、歩行中・自転車の24歳以下がまきこまれた交通事故（{y0}〜{y1}年の合計）",
+    "label": f"{'地区の中' if IN_AREA else '町の中心から500m以内'}で、歩行中・自転車の24歳以下がまきこまれた交通事故（{y0}〜{y1}年の合計）",
     "unit": "件", "higher_is_worse": True,
     "source": f"警察庁 交通事故統計オープンデータ（{y0}〜{y1}年）",
 }
@@ -89,6 +99,7 @@ for a in areas:
     a["metrics"]["issue_traffic"] = {"value": v, "rank": round(rank, 3), "stars": stars_from_rank(rank)}
 tp = sum(a["population"] for a in areas)
 data["cityAverage"]["issue_traffic"] = round(sum(vals[a["id"]] * a["population"] for a in areas) / tp, 1)
+data["cityStats"]["trafficInArea"] = IN_AREA
 data["cityStats"]["trafficYears"] = f"{y0}〜{y1}"
 with open(JS, "w", encoding="utf-8") as f:
     f.write(head + "const OPEN_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
