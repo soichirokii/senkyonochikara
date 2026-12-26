@@ -2,6 +2,7 @@
 通学路の事故（歩行中・自転車の24歳以下がまきこまれた交通事故）の指標を、作ってある市のデータに足す。
 
   python3 tools/add_traffic.py <市町村コード> <honhyo_YYYY.csv ...>
+  ※ 比べる選挙より前の年のファイルを渡す（例：2024年4月の選挙なら 2021〜2023年）
 
 データ：警察庁「交通事故統計情報のオープンデータ」本票（CC BY 4.0 互換の政府標準利用規約）
   https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html

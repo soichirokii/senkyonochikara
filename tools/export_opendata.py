@@ -17,6 +17,9 @@ def load_js_const(path, name):
     return json.loads(subprocess.run(["node"], input=code, capture_output=True, text=True, check=True).stdout)
 
 
+HOW = "AIが選挙公報を読んで分類した目安（関係の強さであり、効果や実現性の評価ではない。人による確認はまだ）"
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     cities = load_js_const(os.path.join(ROOT, "cities.js"), "CITIES")
@@ -51,18 +54,18 @@ def main():
         path = os.path.join(OUT, f"{el['id']}_pledges.csv")
         with open(path, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)
-            w.writerow(["選挙", "投票日", "悩みID", "悩み", "候補者", "公約ID", "公約の見出し", "やさしい言葉", "生活への効果", "関係", "出典", "出典URL"])
+            w.writerow(["選挙", "投票日", "悩みID", "悩み", "候補者", "公約ID", "公約（選挙公報の原文）", "やさしい言葉（AIの下書き）", "生活への効果", "関係", "分類のしかた", "出典", "出典URL"])
             for mid, worry in names.items():
                 hits = el["answers"].get(mid, [])
                 for cand in el["candidates"]:
                     mine = [h for h in hits if any(p["id"] == h["pledge"] for p in cand["pledges"])]
                     if not mine:
-                        w.writerow([el["title"], el["date"], mid, worry, cand["name"], "", "", "", "", "なし（空白）", "", ""])
+                        w.writerow([el["title"], el["date"], mid, worry, cand["name"], "", "", "", "", "公報に関係する記述が見つからない（空白）", HOW, "", ""])
                     for h in mine:
                         p = next(p for p in cand["pledges"] if p["id"] == h["pledge"])
                         s = el["sources"].get(p["src"], {})
-                        w.writerow([el["title"], el["date"], mid, worry, cand["name"], p["id"], p["title"], p["plain"], p.get("effect") or "（見出しからは不明）",
-                                    "ぴったり" if h["relation"] == "direct" else "少し関係", s.get("label", ""), s.get("url", "")])
+                        w.writerow([el["title"], el["date"], mid, worry, cand["name"], p["id"], p["title"], p["plain"], p.get("effect") or "（公報に書かれていない）",
+                                    "直接関係" if h["relation"] == "direct" else "少し関係", HOW, s.get("label", ""), s.get("url", "")])
         print("wrote", path, file=sys.stderr)
 
 
