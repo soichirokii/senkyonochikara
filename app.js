@@ -424,6 +424,7 @@
     }
     return `${foeHtml(m, i, mons.length)}
     <div class="q">${cands.length > 2 ? "どの技が効くと思う？（いくつ選んでもいい）" : "どっちの技が効くと思う？"}</div>
+    <p class="pad small mut" style="margin:4px 0 0">正解はありません。あなたが「これなら悩みが軽くなりそう」と思う技を選ぼう。札の「直接関係」は、倒せるという意味ではなく、悩みに関係する内容が書いてあるという意味です。</p>
     <div class="wazas">${cands.map((c) => (hits[c.id].length ? wazaHtml(c, hits[c.id], chosen) : noneHtml(c))).join("")}</div>
     <p class="pad tiny mt12">「直接関係」「少し関係」は、悩みと公約が<b>どれくらい関係しているか</b>の目安です。AIが選挙公報を読んで分けました${EL.humanCheck ? `（このうち${EL.humanCheck.checked.length}件の組み合わせは人が確かめ、食い違いは基準を決めて直しました）` : ""}。公約の効果や、実現できるかどうかを評価したものではありません。原文も見て、効くかどうかは自分で考えてください。<br>技のやさしい言葉は、AIが選挙公報を読みやすく言いかえた下書きです。意味がずれていることもあるので、「くわしく・出典を見る」で原文もあわせて見てください。${EL.infoNote ? `<br>${esc(EL.infoNote)}` : ""}</p>
     <div class="grow"></div>
