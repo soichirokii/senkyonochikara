@@ -36,6 +36,15 @@ OUT_JS = os.path.join(OUT_DIR, "opendata.js")
 OUT_GEO = os.path.join(OUT_DIR, "areas.geojson")
 
 
+# 境界データに名前がない地区の呼び名（KEY_CODE → 名前）
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "area_names.json"), encoding="utf-8") as _f:
+    AREA_NAMES = json.load(_f)
+
+
+def area_name(props):
+    return (props.get("S_NAME") or "").strip() or AREA_NAMES.get(props.get("KEY_CODE"), "")
+
+
 def find(pattern, required=True):
     """フォルダの中から、名前のパターンに合う最初のファイルを探す"""
     hits = sorted(glob.glob(os.path.join(D, "**", pattern), recursive=True))
@@ -142,7 +151,9 @@ def main():
     age = defaultdict(lambda: {"under15": 0, "over65": 0, "over75": 0, "total": 0})
     seen_keys = set()
     for props, geom in feats:
-        name = (props.get("S_NAME") or "").strip()
+        name = area_name(props)
+        if not name and int(props.get("JINKO") or 0) > 0:
+            print(f"名前がない地区（人口{props['JINKO']}）: {props.get('KEY_CODE')} → tools/area_names.json に足してください", file=sys.stderr)
         if not name or not geom:
             continue
         polys[name].extend([geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"])

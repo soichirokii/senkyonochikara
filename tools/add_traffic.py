@@ -17,7 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from build_city import percentile_rank, stars_from_rank  # noqa: E402
+from build_city import area_name, percentile_rank, stars_from_rank  # noqa: E402
 
 RADIUS = 500
 IN_AREA = "--in-area" in sys.argv  # 1つの地区が広い市町村用：中心から500mではなく、地区の中で起きた件数を数える
@@ -83,7 +83,7 @@ if IN_AREA:
     polys = {}
     for props, geom in iter_features(glob.glob(f"data/{CODE}/**/r2ka{CODE}.shp", recursive=True)[0]):
         if geom:
-            polys.setdefault((props.get("S_NAME") or "").strip(), []).extend([geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"])
+            polys.setdefault(area_name(props), []).extend([geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"])
     vals = {a["id"]: sum(1 for p in pts if point_in_polygon(p[0], p[1], polys[a["name"]])) for a in areas}
 
 y0, y1 = min(FILE_YEARS), max(FILE_YEARS)  # 件数が少なくても、調べた年の範囲を書く
