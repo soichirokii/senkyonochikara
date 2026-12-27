@@ -1,0 +1,19 @@
+name: データの点検
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 1 * *" # 毎月1日 9:00（日本時間）
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: データの抜けとつながりを調べる
+        run: python3 tools/check_data.py
+      - name: 選挙公報などのリンクが開けるか調べる（毎月と手動のときだけ）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 tools/check_data.py --links

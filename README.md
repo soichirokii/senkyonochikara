@@ -42,6 +42,10 @@ tools/build_city.sh 36202 鳴門市   # cities/36202/ ができる
 
 できたら `cities.js` に1行足すと、アプリで選べます（`?city=36202`）。選挙の公約は、スプレッドシート（CSV）に書いて `tools/election_sheets.py` で入れられます → [elections/README.md](elections/README.md)
 
+## 続け方
+
+選挙を足す手順、毎年すること、引きつぎ方は [MAINTENANCE.md](MAINTENANCE.md) にあります。変更するたびと毎月1日に、データの抜けや公報のリンク切れを自動で点検します（`tools/check_data.py`）。
+
 ## オープンデータ
 
 町ごとの悩み指標と、「悩み × 公約」の対応表を CSV（CC BY 4.0。ただし避難所の列と徳島県の保育所の列は元データの条件で非商用、公約の原文は各候補者の著作物）で公開しています → [opendata/](opendata/README.md)

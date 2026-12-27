@@ -1,0 +1,20 @@
+name: 選挙を足す
+description: 新しい市や選挙を足したいとき、公約のまちがいを見つけたときに使ってください
+title: "［選挙］"
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 何をしたいですか
+      options: [新しい選挙を足したい, 公約や分類のまちがいを直したい]
+    validations: { required: true }
+  - type: input
+    id: election
+    attributes: { label: 選挙の名前と投票日, placeholder: 2027年4月25日 〇〇市長選挙 }
+    validations: { required: true }
+  - type: input
+    id: koho
+    attributes: { label: 選挙公報のURL, description: 選挙管理委員会のページやPDF。候補者全員の分があるもの }
+  - type: textarea
+    id: detail
+    attributes: { label: くわしく, description: 直したい所や、作ったCSVをはってください }
