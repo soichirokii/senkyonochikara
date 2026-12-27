@@ -178,7 +178,8 @@ details.why p { margin: 6px 0 0; line-height: 1.6; }
 /* ---------- 答え合わせ ---------- */
 .votes { display: grid; gap: 8px; }
 .vote { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 14px; font-weight: 700; }
-.vote-bar { height: 28px; border-radius: 8px; color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 13px; }
+.vote-bar { height: 28px; border-radius: 8px; color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 13px; position: relative; }
+.vote-out { position: absolute; left: calc(100% + 6px); color: var(--ink); white-space: nowrap; } /* 票が少なくて棒に入らないとき */
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .num-big { font-size: 34px; font-weight: 900; line-height: 1.1; }
 .num-big small { font-size: 16px; }

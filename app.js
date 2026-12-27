@@ -536,7 +536,7 @@
       const [f, txt] = GAP_RULES[m.id];
       const hit = AREAS.filter(f);
       return { m, pop: hit.reduce((s, x) => s + x.population, 0), areas: hit.length, txt };
-    });
+    }).filter((g) => g.pop > 0);
   }
   // ==================== 2人の公約を並べて見る → 自分なら？ ====================
   function worriesOf(pledgeId) {
@@ -583,7 +583,7 @@
     return `
     <div style="padding:22px 18px 0"><div class="kicker">実際の選挙結果</div><h1 class="title" style="margin-top:4px">実際の選挙は<br>どうなった？</h1><div class="small mut" style="margin-top:4px">${esc(EL.date)} ${esc(EL.title.replace(/^\d+年\s*/, ""))}</div></div>
     ${state.vote ? `<div class="pad mt12"><div class="win small">あなたが選んだのは <b>${state.vote === "undecided" ? "まだ決められない" : esc(EL.candidates.find((c) => c.id === state.vote)?.short || "") + "さん"}</b>。あなたの選択に正解・不正解はありません。実際の結果は、こうでした。</div></div>` : ""}
-    <div class="pad mt16"><div class="win votes">${cands.map((c) => `<div class="vote"><span>${esc(c.short)}${c.elected ? " 当選" : ""}</span><div class="vote-bar" style="width:${(c.votes / maxV) * 100}%;background:${c.color}">${fmt(c.votes)}票</div></div>`).join("")}</div></div>
+    <div class="pad mt16"><div class="win votes">${cands.map((c) => `<div class="vote"><span>${esc(c.short)}${c.elected ? " 当選" : ""}</span><div class="vote-bar" style="width:${(c.votes / maxV) * 100}%;background:${c.color}">${c.votes / maxV < 0.25 ? `<span class="vote-out">${fmt(c.votes)}票</span>` : `${fmt(c.votes)}票`}</div></div>`).join("")}</div></div>
     <div class="pad mt12 two">
       <div class="win"><div class="num-big">${EL.turnout.toFixed(1)}<small>%</small></div><div class="small mut">投票した人<br>（10人に${Math.round(EL.turnout / 10)}人）</div></div>
       ${young ? `<div class="win"><div class="num-big" style="color:var(--danger)">${young[1].toFixed(1)}<small>%</small></div><div class="small mut">${esc(young[0])}の投票率<br>（${esc(t.election)}）</div></div>` : ""}
@@ -617,7 +617,7 @@
     </div>
     <div class="pad mt16"><div class="win small"><div class="win-label">いつの情報？</div>
       <ul class="when">
-        ${EL ? `<li><b>選挙</b>${esc(EL.title)}（${esc(EL.date)}）。公約・得票・年代別投票率はこの選挙のもの</li>` : `<li><b>選挙</b>${esc(CITY.electionNote ? "公約は使っていません（候補者全員の公約がそろわないため）" : "なし")}</li>`}
+        ${EL ? `<li><b>選挙</b>${esc(EL.title)}（${esc(EL.date)}）。公約・得票${EL.turnoutByAge ? "・年代別投票率" : ""}はこの選挙のもの</li>` : `<li><b>選挙</b>${esc(CITY.electionNote ? "公約は使っていません（候補者全員の公約がそろわないため）" : "なし")}</li>`}
         <li><b>町の人口・年齢</b>国勢調査2020</li>
         ${inds.map(([k, v]) => `<li><b>${esc(MON_BY_ID[k]?.worry || k)}</b>${esc(String(v.source || "").includes("GTFS") ? "バスの時刻表（" + (OD.generatedAt || "").slice(0, 7).replace("-", "年") + "月に取得）" : v.source)}</li>`).join("")}
       </ul>
