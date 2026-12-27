@@ -82,7 +82,7 @@ const ELECTION = {
     issue_school: [],
     issue_traffic: [],
     issue_childcare: [{ pledge: "e_hoiku", relation: "related" }, { pledge: "f_hoiku", relation: "related" }],
-    issue_medical: [{ pledge: "e_clinic", relation: "related" }, { pledge: "f_medical", relation: "related" }],
+    issue_medical: [{ pledge: "e_clinic", relation: "related" }, { pledge: "f_medical", relation: "related" }, { pledge: "f_bus", relation: "related" }],
     boss_station: [{ pledge: "e_station", relation: "direct" }],
     boss_money: [{ pledge: "f_lunch", relation: "direct" }, { pledge: "f_medical", relation: "direct" }, { pledge: "f_hoiku", relation: "direct" }, { pledge: "f_bento", relation: "direct" }, { pledge: "e_lunch", relation: "direct" }, { pledge: "e_hoiku", relation: "related" }],
     boss_trash: [{ pledge: "e_trash", relation: "direct" }],

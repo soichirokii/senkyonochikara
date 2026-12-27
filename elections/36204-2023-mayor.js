@@ -75,17 +75,24 @@ const ELECTION = {
     { id: "boss_money", sprite: "mimic_gold", name: "子育てお金ミミック", worry: "子育てにお金がかかる",
       fact: "小中学校の給食費の無償化は、3人全員が選挙公報で取り上げました。" },
   ],
-  // 分類はAIが選挙公報を読んで分けたもの（人による確認はまだ）。基準は 36201-2024-mayor.js の humanCheck.rule と同じ。
+  /** 人による確認（2026年12月27日、1人）。すべての「悩み|候補者」を、AIの答えを見ずに確かめた。agreed = そのうちAIの分類と一致したもの。
+   *  人の答えのうち、公報の文に悩みを軽くする中身が書かれていないものは、下の rule で外した */
+  humanCheck: {
+    date: "2026年12月27日",
+    rule: "「少し関係」は、その悩みの原因や困りごとを、直接か間接に軽くするもの。同じ分野やお金の支援というだけのもの、公報の文にその悩みを軽くする中身が書かれていないものは入れない（お金の悩みでは、お金の支援も入れる）",
+    checked: ["issue_bus|todoroki","issue_bus|iwasa","issue_bus|omotehara","issue_tsunami|todoroki","issue_tsunami|iwasa","issue_tsunami|omotehara","issue_shelter|todoroki","issue_shelter|iwasa","issue_shelter|omotehara","issue_school|todoroki","issue_school|iwasa","issue_school|omotehara","issue_traffic|todoroki","issue_traffic|iwasa","issue_traffic|omotehara","issue_childcare|todoroki","issue_childcare|iwasa","issue_childcare|omotehara","issue_medical|todoroki","issue_medical|iwasa","issue_medical|omotehara","boss_library|todoroki","boss_library|iwasa","boss_library|omotehara","boss_money|todoroki","boss_money|iwasa","boss_money|omotehara"],
+    agreed: ["issue_tsunami|todoroki","issue_traffic|todoroki"],
+  },
   answers: {
-    issue_bus: [{ pledge: "o_bus", relation: "direct" }],
-    issue_tsunami: [{ pledge: "t_bosai", relation: "direct" }, { pledge: "o_bosai", relation: "direct" }, { pledge: "i_bosai", relation: "related" }],
-    issue_shelter: [{ pledge: "t_bosai", relation: "related" }, { pledge: "o_bosai", relation: "related" }, { pledge: "i_bosai", relation: "related" }],
+    issue_bus: [{ pledge: "o_bus", relation: "direct" }, { pledge: "o_infra", relation: "related" }],
+    issue_tsunami: [{ pledge: "t_bosai", relation: "direct" }, { pledge: "i_bosai", relation: "direct" }, { pledge: "o_bosai", relation: "direct" }],
+    issue_shelter: [{ pledge: "t_bosai", relation: "direct" }, { pledge: "i_bosai", relation: "direct" }, { pledge: "o_bosai", relation: "direct" }],
     issue_school: [],
     issue_traffic: [],
-    issue_childcare: [{ pledge: "o_school", relation: "related" }],
-    issue_medical: [],
-    boss_library: [{ pledge: "i_library", relation: "direct" }, { pledge: "o_library", relation: "direct" }, { pledge: "t_old", relation: "related" }],
-    boss_money: [{ pledge: "t_lunch", relation: "direct" }, { pledge: "t_diaper", relation: "direct" }, { pledge: "i_kids", relation: "direct" }, { pledge: "i_cash", relation: "direct" }, { pledge: "o_kids", relation: "direct" }],
+    issue_childcare: [{ pledge: "o_school", relation: "direct" }],
+    issue_medical: [{ pledge: "o_bus", relation: "related" }],
+    boss_library: [{ pledge: "t_old", relation: "direct" }, { pledge: "i_library", relation: "direct" }, { pledge: "o_library", relation: "direct" }],
+    boss_money: [{ pledge: "t_lunch", relation: "direct" }, { pledge: "t_diaper", relation: "direct" }, { pledge: "i_cash", relation: "direct" }, { pledge: "i_price", relation: "direct" }, { pledge: "i_kids", relation: "direct" }, { pledge: "o_price", relation: "direct" }, { pledge: "o_kids", relation: "direct" }],
   },
   afterward: null,
   turnoutByAge: null, // 年代別の投票率は、市のサイトで見つからなかった

@@ -60,17 +60,24 @@ const ELECTION = {
     { id: "boss_price", sprite: "mimic_gold", name: "ねあげミミック", worry: "物の値段が高い",
       fact: "物価高への対策は、2人とも選挙公報で取り上げました。" },
   ],
-  // 分類はAIが選挙公報を読んで分けたもの（人による確認はまだ）。基準は 36201-2024-mayor.js の humanCheck.rule と同じ。
+  /** 人による確認（2026年12月27日、1人）。すべての「悩み|候補者」を、AIの答えを見ずに確かめた。agreed = そのうちAIの分類と一致したもの。
+   *  人の答えのうち、公報の文に悩みを軽くする中身が書かれていないものは、下の rule で外した */
+  humanCheck: {
+    date: "2026年12月27日",
+    rule: "「少し関係」は、その悩みの原因や困りごとを、直接か間接に軽くするもの。同じ分野やお金の支援というだけのもの、公報の文にその悩みを軽くする中身が書かれていないものは入れない（お金の悩みでは、お金の支援も入れる）",
+    checked: ["issue_bus|izumi","issue_bus|higashidani","issue_tsunami|izumi","issue_tsunami|higashidani","issue_shelter|izumi","issue_shelter|higashidani","issue_school|izumi","issue_school|higashidani","issue_traffic|izumi","issue_traffic|higashidani","issue_childcare|izumi","issue_childcare|higashidani","issue_medical|izumi","issue_medical|higashidani","boss_station|izumi","boss_station|higashidani","boss_price|izumi","boss_price|higashidani"],
+    agreed: ["issue_tsunami|higashidani","issue_traffic|izumi"],
+  },
   answers: {
-    issue_bus: [{ pledge: "z_demand", relation: "direct" }, { pledge: "h_bus", relation: "direct" }],
-    issue_tsunami: [{ pledge: "z_bosai", relation: "related" }],
-    issue_shelter: [],
-    issue_school: [],
-    issue_traffic: [{ pledge: "z_road", relation: "related" }, { pledge: "h_infra", relation: "related" }],
-    issue_childcare: [{ pledge: "h_arena", relation: "related" }],
-    issue_medical: [{ pledge: "z_medical", relation: "related" }, { pledge: "h_life", relation: "related" }],
-    boss_station: [{ pledge: "z_station", relation: "direct" }, { pledge: "h_arena", relation: "related" }],
-    boss_price: [{ pledge: "z_price", relation: "direct" }, { pledge: "h_price", relation: "direct" }],
+    issue_bus: [{ pledge: "h_bus", relation: "direct" }, { pledge: "z_demand", relation: "related" }],
+    issue_tsunami: [{ pledge: "z_bosai", relation: "direct" }],
+    issue_shelter: [{ pledge: "z_bosai", relation: "related" }, { pledge: "h_infra", relation: "related" }],
+    issue_school: [{ pledge: "z_demand", relation: "related" }, { pledge: "h_bus", relation: "related" }],
+    issue_traffic: [{ pledge: "z_road", relation: "related" }],
+    issue_childcare: [{ pledge: "z_demand", relation: "related" }, { pledge: "h_bus", relation: "related" }],
+    issue_medical: [{ pledge: "h_life", relation: "direct" }, { pledge: "z_demand", relation: "related" }, { pledge: "z_medical", relation: "related" }, { pledge: "h_bus", relation: "related" }],
+    boss_station: [{ pledge: "z_station", relation: "direct" }, { pledge: "z_fun", relation: "direct" }, { pledge: "h_arena", relation: "direct" }, { pledge: "h_shop", relation: "related" }],
+    boss_price: [{ pledge: "z_fund", relation: "direct" }, { pledge: "z_price", relation: "direct" }, { pledge: "z_kids", relation: "direct" }, { pledge: "h_price", relation: "direct" }, { pledge: "h_cycle", relation: "direct" }, { pledge: "z_edu", relation: "related" }],
   },
   afterward: null,
   turnoutByAge: null, // 年代別の投票率は、市のサイトで見つからなかった
