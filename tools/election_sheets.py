@@ -94,7 +94,7 @@ def export(eid):
     koho = el["sources"].get(next((p["src"] for c in el["candidates"] for p in c["pledges"]), "koho"), {})
     write("選挙.csv", ["項目", "値"], [["ID", el["id"]], ["市町村コード", el["cityCode"]], ["選挙名", el["title"]], ["投票日", el["date"]],
           ["説明", el.get("note", "")], ["投票率", el.get("turnout", "")], ["公報の出典名", koho.get("label", "")], ["公報のURL", koho.get("url", "")],
-          ["注意書き", el.get("infoNote") or ""], ["年代別投票率のURL", el["sources"].get(el.get("turnoutByAge", {}).get("src", ""), {}).get("url", "")]])
+          ["注意書き", el.get("infoNote") or ""], ["年代別投票率のURL", el["sources"].get((el.get("turnoutByAge") or {}).get("src", ""), {}).get("url", "")]])
     write("候補者.csv", ["候補者ID", "名前", "短い名前", "頭文字", "色", "プロフィール", "得票数", "当選"],
           [[c["id"], c["name"], c["short"], c["initial"], c["color"], c.get("profile", ""), c.get("votes") or "", "○" if c.get("elected") else ""] for c in el["candidates"]])
     name_of = {v: k for k, v in AREA_WORRIES.items()} | {b["id"]: b["worry"] for b in el.get("bosses", [])}
