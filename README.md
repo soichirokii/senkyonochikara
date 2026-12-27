@@ -49,3 +49,17 @@ tools/build_city.sh 36202 鳴門市   # cities/36202/ ができる
 ## オープンデータ
 
 町ごとの悩み指標と、「悩み × 公約」の対応表を CSV（CC BY 4.0。ただし避難所の列と徳島県の保育所の列は元データの条件で非商用、公約の原文は各候補者の著作物）で公開しています → [opendata/](opendata/README.md)
+
+## 使ってよい条件
+
+コードは [PolyForm Noncommercial License 1.0.0](LICENSE)（英語の原文が正式です）で公開しています。
+
+- **自由にできること**：学校・自治体・公的な研究機関・慈善団体での利用、個人の学習や趣味など、商売が目的でない利用。直すことも、配ることもできます。
+- **守ること**：配るときは、LICENSE の条件と著作者の表示（`Required Notice`）をいっしょに付けてください。
+- **商売に使いたいとき**：[Issue](https://github.com/soichirokii/senkyonochikara/issues) で制作チームに相談してください。
+
+次のものは、このライセンスの対象ではありません。
+
+- 公開データのCSV（`opendata/`）と、もとになったデータ：[opendata/README.md](opendata/README.md) の条件にしたがってください。
+- 選挙公報から写した公約の原文：著作権は各候補者にあります。
+- 地図の部品 Leaflet（`vendor/leaflet/`）：付いている [LICENSE](vendor/leaflet/LICENSE) の条件にしたがってください。
